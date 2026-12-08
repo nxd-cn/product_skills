@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>需求功能点 / 验收标准</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --text:#1f2328; --muted:#6b7280; --line:#e5e7eb;
+    --green:#16a34a; --amber:#d97706; --red:#dc2626; --blue:#2563eb; --gray:#9ca3af;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+  header h1{margin:0 0 6px;font-size:20px}
+  .meta{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 16px}
+  .meta b{color:var(--text);font-weight:600}
+  .toolbar{position:sticky;top:0;z-index:10;background:rgba(245,246,248,.92);backdrop-filter:blur(6px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 0;margin:16px 0}
+  .filters{display:flex;gap:6px;flex-wrap:wrap}
+  .filters button{border:1px solid var(--line);background:#fff;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;font-size:13px}
+  .filters button.active{background:var(--text);color:#fff;border-color:var(--text)}
+  .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .actions button{border:1px solid var(--line);background:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+  .actions button.primary{background:var(--green);border-color:var(--green);color:#fff}
+  .count{color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gray);border-radius:10px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .card.status-confirmed{border-left-color:var(--green)}
+  .card.status-adjust{border-left-color:var(--amber)}
+  .card.status-pending{border-left-color:var(--gray)}
+  .card-head{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+  .card-head .left{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .fid{font-weight:700;color:var(--blue)}
+  .fname{font-weight:600}
+  .badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:middle}
+  .badge.new{color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff}
+  .badge.mod{color:#b45309;border-color:#fde68a;background:#fffbeb}
+  .badge.reuse{color:#15803d;border-color:#bbf7d0;background:#f0fdf4}
+  .status-sel,.verify-sel{border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px;background:#fff}
+  .verify-sel:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;gap:10px;margin-top:8px;font-size:13px}
+  .row .label{flex:0 0 64px;color:var(--muted)}
+  .row .val{flex:1;min-width:0}
+  .val ul{margin:0;padding-left:18px}
+  .impacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 16px}
+  .impacts div{font-size:13px}
+  .impacts .k{color:var(--muted)}
+  .flag{display:flex;gap:6px;margin:2px 0}
+  .flag .tag{flex:0 0 auto;font-weight:600}
+  .flag.warn .tag{color:var(--amber)}
+  .flag.risk .tag{color:var(--red)}
+  .flag.compat .tag{color:var(--blue)}
+  .flag small{color:var(--muted)}
+  .accept{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+  .accept .k{color:var(--green);font-weight:600}
+  .accept ul{margin:4px 0 0;padding-left:18px}
+  .accept.missing{background:#fef2f2;border-color:#fecaca}
+  .accept.missing .k{color:var(--red)}
+  .note{margin-top:10px;display:none}
+  .note textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;resize:vertical}
+  .card.status-adjust .note{display:block}
+  .note-print{display:none;margin-top:10px;font-size:13px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  @media print{
+    .toolbar,.filters,.actions,.note,.toast{display:none!important}
+    .note-print{display:block}
+    body{background:#fff}
+    .wrap{max-width:none;padding:0}
+    .card{break-inside:avoid;box-shadow:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="req-title"></h1>
+    <div class="meta" id="req-meta"></div>
+  </header>
+  <div class="toolbar">
+    <div class="filters" id="filters">
+      <button data-f="all" class="active">全部</button>
+      <button data-f="pending">待确认</button>
+      <button data-f="confirmed">已确认</button>
+      <button data-f="adjust">需调整</button>
+    </div>
+    <div class="actions">
+      <span class="count" id="count"></span>
+      <button id="confirmAll">全部确认</button>
+      <button id="resetAll">全部重置</button>
+      <button id="copy">复制验收清单</button>
+      <button id="download" class="primary">下载 .md</button>
+      <button id="exportJson">导出 JSON</button>
+    </div>
+  </div>
+  <main id="features"></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- 示例数据：使用时整体替换下面 <script id="data"> 内的 JSON -->
+<script id="data" type="application/json">
+{
+  "requirement": {
+    "title": "订单导出 Excel",
+    "goal": "后台按时间 + 状态筛选并导出订单 Excel",
+    "roles": "运营 / 管理员",
+    "constraints": "大数据量不阻塞请求；导出字段与列表一致",
+    "outOfScope": "定时导出、导出历史",
+    "nfr": "导出 1 万行 < 10s；不阻塞主线程"
+  },
+  "features": [
+    {
+      "id": "F1",
+      "name": "订单导出接口",
+      "type": "新增",
+      "source": "需求「导出 Excel」",
+      "changes": [
+        {"target": "OrderController", "action": "新增 export 接口"},
+        {"target": "OrderService", "action": "新增 export 方法"}
+      ],
+      "impacts": {
+        "历史数据": "无（只读）",
+        "接口版本": "新增接口，不影响老客户端",
+        "上下游": "无",
+        "权限": "未确认",
+        "性能": "全量导出需限流",
+        "回归": "订单列表"
+      },
+      "flags": [
+        {"type": "warn", "text": "导出上限多少条", "assumption": "1 万条", "ifWrong": "决定 F2 异步是否本期做"},
+        {"type": "risk", "text": "大数据量同步导出会超时", "assumption": "先同步 + 限流", "ifWrong": "需改异步"}
+      ],
+      "acceptance": ["选 7 天 + 已支付，导出行数与列表一致", "表头含订单号 / 金额 / 状态"],
+      "dependsOn": []
+    },
+    {
+      "id": "F2",
+      "name": "前端导出按钮",
+      "type": "修改",
+      "source": "需求「导出」",
+      "changes": [
+        {"target": "订单列表页组件", "action": "新增「导出」按钮"}
+      ],
+      "impacts": {
+        "历史数据": "无",
+        "接口版本": "无",
+        "上下游": "无",
+        "权限": "无",
+        "性能": "无",
+        "回归": "订单列表页"
+      },
+      "flags": [],
+      "acceptance": ["点击后按当前筛选条件下载", "文件内容与筛选一致"],
+      "dependsOn": ["F1"]
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function hash(s){ var h = 0; for (var i=0;i<s.length;i++){ h = (h*31 + s.charCodeAt(i)) | 0; } return (h>>>0).toString(36); }
+  function safeName(s){ return String(s||'').replace(/[\\/:*?"<>|]/g, '_').trim() || '功能点'; }
+
+  // localStorage 不可用（file://、隐私模式）时降级为内存态，避免整页崩
+  var mem = {};
+  function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return mem[k] == null ? null : mem[k]; } }
+  function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e){ mem[k] = v; } }
+  function lsDel(k){ try { localStorage.removeItem(k); } catch(e){ delete mem[k]; } }
+
+  var data;
+  try {
+    data = JSON.parse(document.getElementById('data').textContent);
+  } catch (e) {
+    document.getElementById('features').innerHTML = '<p class="count">数据解析失败：' + esc(e.message) + '。请检查内嵌 JSON 是否合法。</p>';
+    return;
+  }
+  data = data || {};
+  var req = data.requirement || {};
+  var features = Array.isArray(data.features) ? data.features : [];
+  var IMPACT_KEYS = ['历史数据','接口版本','上下游','权限','性能','回归'];
+
+  var byId = {};
+  features.forEach(function(f){ if(f && f.id != null) byId[f.id] = f; });
+
+  // 指纹用 id 集合：功能点增减才整体作废；单条改名只重置该条
+  var idSet = features.map(function(f){ return f.id; }).sort().join(',');
+  var KEY = 'rb:' + hash((req.title||'') + '|' + idSet);
+  var NAMEKEY = KEY + ':names';
+  var FILTERKEY = KEY + ':filter';
+
+  var state = {};
+  try { state = JSON.parse(lsGet(KEY)) || {}; } catch(e) { state = {}; }
+  var nameHashes = {};
+  try { nameHashes = JSON.parse(lsGet(NAMEKEY)) || {}; } catch(e) { nameHashes = {}; }
+
+  var namesChanged = false;
+  features.forEach(function(f){
+    var nh = hash(f.name || '');
+    if (nameHashes[f.id] !== undefined && nameHashes[f.id] !== nh) { delete state[f.id]; namesChanged = true; }
+    nameHashes[f.id] = nh;
+  });
+  lsSet(NAMEKEY, JSON.stringify(nameHashes));
+  if (namesChanged) lsSet(KEY, JSON.stringify(state));
+
+  var filter = lsGet(FILTERKEY) || 'all';
+
+  // 状态优先级：本地交互 > 数据内 status/note/verify（闭环回填）> 默认
+  function getS(id){
+    var base = {status:'pending', note:'', verify:''};
+    var f = byId[id];
+    if (f) {
+      if (f.status) base.status = f.status;
+      if (f.note) base.note = f.note;
+      if (f.verify) base.verify = f.verify;
+    }
+    return state[id] || base;
+  }
+  function setS(id, patch){ state[id] = Object.assign({status:'pending', note:'', verify:''}, getS(id), patch); }
+  function save(){ lsSet(KEY, JSON.stringify(state)); }
+  var saveTimer = null;
+  function saveDebounced(){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+
+  document.getElementById('req-title').textContent = req.title || '需求功能点 / 验收标准';
+  var meta = [];
+  if(req.goal) meta.push('<span><b>目标</b> '+esc(req.goal)+'</span>');
+  if(req.roles) meta.push('<span><b>角色</b> '+esc(req.roles)+'</span>');
+  if(req.constraints) meta.push('<span><b>约束</b> '+esc(req.constraints)+'</span>');
+  if(req.nfr) meta.push('<span><b>非功能</b> '+esc(req.nfr)+'</span>');
+  if(req.outOfScope) meta.push('<span><b>不做</b> '+esc(req.outOfScope)+'</span>');
+  document.getElementById('req-meta').innerHTML = meta.join('');
+
+  var flagLabel = {warn:'⚠️ 待确认', risk:'🔶 风险', compat:'🔁 兼容'};
+  function typeBadge(t){
+    if(!t) return '';
+    var cls = t==='新增' ? 'new' : (t==='修改' ? 'mod' : (t==='复用' ? 'reuse' : ''));
+    return '<span class="badge '+cls+'">'+esc(t)+'</span>';
+  }
+
+  function cardHTML(f){
+    var st = getS(f.id);
+    var changeList = (f.changes||[]).filter(function(c){ return c && (c.target || c.action); });
+    var changes = changeList.length
+      ? changeList.map(function(c){ return '<li>'+esc(c.target||'未确认')+' → '+esc(c.action||'未确认')+'</li>'; }).join('')
+      : '<li>未确认</li>';
+    var impacts = IMPACT_KEYS.map(function(k){
+      var v = (f.impacts||{})[k];
+      return '<div><span class="k">'+esc(k)+'：</span>'+esc(v==null||v===''?'未确认':v)+'</div>';
+    }).join('');
+    var flags = (f.flags||[]).map(function(fl){
+      var t = fl.type || 'warn';
+      return '<div class="flag '+t+'"><span class="tag">'+(flagLabel[t]||t)+'</span><span>'+esc(fl.text)+
+        (fl.assumption?' <small>｜默认假设：'+esc(fl.assumption)+'</small>':'')+
+        (fl.ifWrong?' <small>｜错了会怎样：'+esc(fl.ifWrong)+'</small>':'')+'</span></div>';
+    }).join('');
+    var deps = (f.dependsOn||[]).length ? ('<div class="row"><span class="label">依赖</span><span class="val">'+esc(f.dependsOn.join('、'))+'</span></div>') : '';
+    var accs = Array.isArray(f.acceptance) ? f.acceptance : (f.acceptance ? [f.acceptance] : []);
+    var accept = accs.length
+      ? ('<div class="accept"><span class="k">验收标准：</span><ul>'+accs.map(function(a){ return '<li>'+esc(a)+'</li>'; }).join('')+'</ul></div>')
+      : '<div class="accept missing"><span class="k">⚠️ 缺验收标准</span></div>';
+    var checked = st.status === 'confirmed' ? 'checked' : '';
+    var verifyDisabled = st.status === 'confirmed' ? '' : ' disabled';
+    return ''+
+      '<article class="card status-'+st.status+'" data-id="'+esc(f.id)+'">'+
+        '<div class="card-head">'+
+          '<label class="left"><input type="checkbox" class="chk" '+checked+'> <span class="fid">'+esc(f.id)+'</span> <span class="fname">'+esc(f.name)+'</span>'+typeBadge(f.type)+'</label>'+
+          '<select class="status-sel">'+
+            '<option value="pending"'+(st.status==='pending'?' selected':'')+'>待确认</option>'+
+            '<option value="confirmed"'+(st.status==='confirmed'?' selected':'')+'>已确认</option>'+
+            '<option value="adjust"'+(st.status==='adjust'?' selected':'')+'>需调整</option>'+
+          '</select>'+
+        '</div>'+
+        '<div class="row"><span class="label">需求来源</span><span class="val">'+esc(f.source||'未确认')+'</span></div>'+
+        '<div class="row"><span class="label">项目调整</span><span class="val"><ul>'+changes+'</ul></span></div>'+
+        '<div class="row"><span class="label">影响</span><span class="val"><div class="impacts">'+impacts+'</div></span></div>'+
+        (flags?'<div class="row"><span class="label">标记</span><span class="val">'+flags+'</span></div>':'')+
+        deps+
+        accept+
+        '<div class="row"><span class="label">验收</span><span class="val">'+
+          '<select class="verify-sel"'+verifyDisabled+'>'+
+            '<option value=""'+(st.verify===''?' selected':'')+'>未验收</option>'+
+            '<option value="pass"'+(st.verify==='pass'?' selected':'')+'>通过</option>'+
+            '<option value="fail"'+(st.verify==='fail'?' selected':'')+'>不通过</option>'+
+          '</select>'+
+        '</span></div>'+
+        '<div class="note"><textarea placeholder="输入调整逻辑或澄清说明…">'+esc(st.note)+'</textarea></div>'+
+        '<div class="note-print">'+(st.note?'备注：'+esc(st.note):'')+'</div>'+
+      '</article>';
+  }
+
+  function render(){
+    var host = document.getElementById('features');
+    var visible = features.filter(function(f){
+      if(filter==='all') return true;
+      return getS(f.id).status === filter;
+    });
+    host.innerHTML = visible.length ? visible.map(cardHTML).join('') : '<p class="count">'+(features.length?'没有匹配的功能点。':'（无功能点）')+'</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('#filters button'), function(x){ x.classList.toggle('active', x.dataset.f === filter); });
+    updateCount();
+  }
+
+  function updateCount(){
+    var c = {pending:0, confirmed:0, adjust:0}, pass = 0;
+    features.forEach(function(f){ var s = getS(f.id); c[s.status] = (c[s.status]||0)+1; if(s.verify==='pass') pass++; });
+    document.getElementById('count').textContent = '共 '+features.length+' 条 · 已确认 '+c.confirmed+' · 需调整 '+c.adjust+' · 待确认 '+c.pending+' · 验收通过 '+pass;
+  }
+
+  document.getElementById('features').addEventListener('change', function(e){
+    var card = e.target.closest('.card'); if(!card) return;
+    var id = card.dataset.id;
+    if(e.target.classList.contains('chk')){
+      var status = e.target.checked ? 'confirmed' : 'pending';
+      setS(id, {status: status}); save();
+      card.className = 'card status-'+status;
+      card.querySelector('.status-sel').value = status;
+      card.querySelector('.verify-sel').disabled = (status !== 'confirmed');
+      updateCount();
+    } else if(e.target.classList.contains('status-sel')){
+      var s = e.target.value;
+      setS(id, {status: s}); save();
+      card.className = 'card status-'+s;
+      card.querySelector('.chk').checked = (s === 'confirmed');
+      card.querySelector('.verify-sel').disabled = (s !== 'confirmed');
+      updateCount();
+    } else if(e.target.classList.contains('verify-sel')){
+      setS(id, {verify: e.target.value}); save();
+      updateCount();
+    }
+  });
+  document.getElementById('features').addEventListener('input', function(e){
+    if(e.target.tagName === 'TEXTAREA'){
+      var card = e.target.closest('.card');
+      setS(card.dataset.id, {note: e.target.value}); saveDebounced();
+      var np = card.querySelector('.note-print');
+      if(np) np.textContent = e.target.value ? '备注：'+e.target.value : '';
+    }
+  });
+
+  document.getElementById('filters').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    filter = b.dataset.f;
+    lsSet(FILTERKEY, filter);
+    render();
+  });
+
+  document.getElementById('confirmAll').addEventListener('click', function(){
+    features.forEach(function(f){ if(getS(f.id).status==='pending') setS(f.id, {status:'confirmed'}); });
+    save(); render(); toast('已确认所有待确认项');
+  });
+  document.getElementById('resetAll').addEventListener('click', function(){
+    if(!confirm('确定清空所有勾选、备注和验收结果？')) return;
+    state = {}; lsDel(KEY); lsDel(NAMEKEY); lsDel(FILTERKEY); filter = 'all'; render(); toast('已全部重置');
+  });
+
+  function sortByDeps(list){
+    var byId2 = {}; list.forEach(function(f){ byId2[f.id] = f; });
+    var visited = {}, out = [];
+    function visit(f){
+      if(!f || visited[f.id]) return;
+      visited[f.id] = 1;
+      (f.dependsOn||[]).forEach(function(d){ visit(byId2[d]); });
+      out.push(f);
+    }
+    list.forEach(visit);
+    return out;
+  }
+
+  function buildMarkdown(){
+    var confirmed = sortByDeps(features.filter(function(f){ return getS(f.id).status==='confirmed'; }));
+    var adjust = features.filter(function(f){ return getS(f.id).status==='adjust'; });
+    var md = '# '+(req.title||'需求')+' — 验收清单\n\n';
+    if(req.nfr) md += '> 非功能：'+req.nfr+'\n\n';
+    if(!confirmed.length) md += '（暂无已确认项）\n';
+    confirmed.forEach(function(f){
+      md += '- [ ] '+f.id+' '+f.name+(f.type?'（'+f.type+'）':'')+'\n';
+      (f.changes||[]).forEach(function(c){ md += '  - 调整：'+(c.target||'')+' → '+(c.action||'')+'\n'; });
+      var accs = Array.isArray(f.acceptance) ? f.acceptance : (f.acceptance ? [f.acceptance] : []);
+      accs.forEach(function(a){ md += '  - 验收标准：'+a+'\n'; });
+      var v = getS(f.id).verify;
+      if(v) md += '  - 验收结果：'+(v==='pass'?'通过':'不通过')+'\n';
+    });
+    if(adjust.length){
+      md += '\n## 需调整 / 待澄清\n\n';
+      adjust.forEach(function(f){
+        md += '- '+f.id+' '+f.name+'\n';
+        (f.changes||[]).forEach(function(c){ md += '  - 调整：'+(c.target||'')+' → '+(c.action||'')+'\n'; });
+        var accs = Array.isArray(f.acceptance) ? f.acceptance : (f.acceptance ? [f.acceptance] : []);
+        accs.forEach(function(a){ md += '  - 原验收标准：'+a+'\n'; });
+        md += '  - 说明：'+(getS(f.id).note||'（未填写）')+'\n';
+      });
+    }
+    return md;
+  }
+
+  function buildJSON(){
+    return JSON.stringify({
+      requirement: req,
+      features: features.map(function(f){
+        var s = getS(f.id);
+        return Object.assign({}, f, {status: s.status, note: s.note, verify: s.verify});
+      })
+    }, null, 2);
+  }
+
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function(res, rej){
+      try{
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy'); document.body.removeChild(ta);
+        ok ? res() : rej();
+      }catch(err){ rej(err); }
+    });
+  }
+
+  function download(text, name, type){
+    var blob = new Blob([text], {type: type});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = safeName(name);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  document.getElementById('copy').addEventListener('click', function(){
+    copyText(buildMarkdown()).then(function(){ toast('已复制验收清单'); }, function(){ toast('复制失败，请用下载'); });
+  });
+  document.getElementById('download').addEventListener('click', function(){
+    download(buildMarkdown(), (req.title||'验收清单')+'.md', 'text/markdown;charset=utf-8');
+    toast('已下载 .md');
+  });
+  document.getElementById('exportJson').addEventListener('click', function(){
+    download(buildJSON(), (req.title||'功能点')+'.json', 'application/json;charset=utf-8');
+    toast('已导出 JSON');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

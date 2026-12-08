@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上线待办</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --text:#1f2328; --muted:#6b7280; --line:#e5e7eb;
+    --green:#16a34a; --amber:#d97706; --red:#dc2626; --blue:#2563eb; --gray:#9ca3af; --purple:#7c3aed;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1060px;margin:0 auto;padding:24px 16px 80px}
+  header h1{margin:0 0 6px;font-size:20px}
+  .meta{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}
+  .meta b{color:var(--text);font-weight:600}
+  .warn{margin-top:8px;font-size:12px;color:var(--amber);background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;display:inline-block}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .panel h2{margin:0 0 12px;font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+  .bar-row{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:13px}
+  .bar-row .lbl{flex:0 0 84px;color:var(--muted)}
+  .bar{flex:1;height:10px;background:#eef0f3;border-radius:999px;overflow:hidden}
+  .bar > i{display:block;height:100%;width:0;border-radius:999px;background:var(--green);transition:width .3s}
+  .bar-row .num{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:600}
+
+  .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:4px}
+  .cat{background:#f8fafc;border:1px solid var(--line);border-left:4px solid var(--gray);border-radius:10px;padding:10px 12px;cursor:pointer}
+  .cat:hover{background:#f1f5f9}
+  .cat .t{font-weight:600;display:flex;justify-content:space-between;gap:8px;font-size:13px}
+  .cat .t span{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+  .cat .bar{height:6px;margin-top:8px}
+  .cat.site{border-left-color:var(--blue)}
+  .cat.index{border-left-color:var(--purple)}
+  .cat.tsp{border-left-color:var(--amber)}
+  .cat.menu{border-left-color:var(--green)}
+
+  .toolbar{position:sticky;top:0;z-index:10;background:rgba(245,246,248,.94);backdrop-filter:blur(6px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;margin:8px 0 14px;border-bottom:1px solid var(--line)}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .filters button{border:1px solid var(--line);background:#fff;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;font-size:13px}
+  .filters button.active{background:var(--text);color:#fff;border-color:var(--text)}
+  .filters select,.filters input{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;font-size:13px;color:var(--text)}
+  .filters input{width:150px}
+  .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .actions button{border:1px solid var(--line);background:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+  .actions button.primary{background:var(--green);border-color:var(--green);color:#fff}
+  .actions .empty{color:var(--muted);font-size:12px}
+
+  .group{margin:18px 0 8px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .group .bar{flex:0 0 120px;height:6px}
+  .group small{color:var(--muted);font-weight:500;font-size:12px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gray);border-radius:10px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .card.s-done{border-left-color:var(--green);opacity:.72}
+  .card.s-doing{border-left-color:var(--blue)}
+  .card.s-confirm{border-left-color:var(--amber)}
+  .card.s-na{border-left-color:var(--gray);opacity:.6}
+  .head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+  .head input[type=checkbox]{margin-top:3px;width:16px;height:16px;cursor:pointer;flex:0 0 auto}
+  .head .title{font-weight:600;min-width:0;flex:1}
+  .head .title em{font-style:normal;color:var(--blue);font-variant-numeric:tabular-nums;margin-right:6px}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted);background:#fff;white-space:nowrap}
+  .tag.p0{color:var(--red);border-color:#fecaca;background:#fef2f2;font-weight:700}
+  .tag.p1{color:var(--amber);border-color:#fde68a;background:#fffbeb}
+  .tag.owner{color:var(--purple);border-color:#ddd6fe;background:#f5f3ff}
+  .body{margin-top:8px;font-size:13px}
+  .row{display:flex;gap:8px;margin-top:5px}
+  .row .k{flex:0 0 44px;color:var(--muted);font-size:12px}
+  .row .v{flex:1;min-width:0;word-break:break-word}
+  .v code{background:#eef2f7;border-radius:4px;padding:1px 5px;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
+  .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+  .ctl select,.ctl input{border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:12px;color:var(--text);background:#fff}
+  .ctl input.note{flex:1;min-width:180px}
+  .status{font-size:12px;font-weight:600;border-radius:6px;padding:3px 8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  .status.todo{color:var(--muted)}
+  .status.doing{color:var(--blue);border-color:#bfdbfe;background:#eff6ff}
+  .status.done{color:var(--green);border-color:#bbf7d0;background:#f0fdf4}
+  .status.confirm{color:var(--amber);border-color:#fde68a;background:#fffbeb}
+  .status.na{color:var(--gray);background:#f9fafb}
+
+  .pending li,.outside li{margin-bottom:6px;font-size:13px}
+  .pending b{color:var(--amber)}
+  .empty-tip{color:var(--muted);font-size:13px;padding:8px 0}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* 质检 */
+  .qc{border-left:4px solid var(--green)}
+  .qc.bad{border-left-color:var(--red)}
+  .qc ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+  .qc li{margin-bottom:4px}
+  .qc .lvl{font-size:11px;font-weight:700;border-radius:4px;padding:0 6px;margin-right:6px}
+  .qc .lvl.block{color:var(--red);background:#fef2f2;border:1px solid #fecaca}
+  .qc .lvl.warn{color:var(--amber);background:#fffbeb;border:1px solid #fde68a}
+  .qc .ok{color:var(--green);font-size:13px}
+
+  .tag.blocked{color:var(--red);border-color:#fecaca;background:#fef2f2}
+
+  /* 环境矩阵 */
+  .envs{display:flex;flex-wrap:wrap;gap:6px}
+  .envchip{font-size:12px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 9px;cursor:pointer;color:var(--muted);font-variant-numeric:tabular-nums}
+  .envchip.todo{color:var(--muted)}
+  .envchip.doing{color:var(--blue);border-color:#bfdbfe;background:#eff6ff}
+  .envchip.done{color:var(--green);border-color:#bbf7d0;background:#f0fdf4}
+  .envchip.confirm{color:var(--amber);border-color:#fde68a;background:#fffbeb}
+  .envchip.na{color:var(--gray);background:#f9fafb}
+  .envchip b{font-weight:700}
+
+  /* 汇总表 */
+  .sumtable{width:100%;border-collapse:collapse;font-size:13px}
+  .sumtable th,.sumtable td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  .sumtable th{color:var(--muted);font-weight:600;font-size:12px}
+  .sumtable td.ids{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--text);word-break:break-word}
+  .tag.env{color:var(--blue);border-color:#bfdbfe;background:#eff6ff}
+
+  @media print{
+    body{background:#fff}
+    .toolbar,.filters,.actions,.toast{display:none!important}
+    .wrap{max-width:none;padding:0}
+    .card{break-inside:avoid;box-shadow:none}
+    .panel{break-inside:avoid}
+    a[href]:after{content:''}
+  }
+  @media (max-width:600px){ .wrap{padding:16px 12px 64px} .toolbar{position:static} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">上线待办</h1>
+    <div class="meta">
+      <span>范围：<b id="mRange"></b></span>
+      <span>生成：<b id="mDate"></b></span>
+      <span>进度：<b id="mProg"></b></span>
+      <span>P0 剩余：<b id="mP0"></b></span>
+      <span id="mReleaseWrap">发布：<b id="mRelease"></b></span>
+    </div>
+    <div class="warn" id="mNote"></div>
+  </header>
+
+  <section class="panel">
+    <h2>总体进度</h2>
+    <div class="bar-row">
+      <div class="lbl">全部</div>
+      <div class="bar"><i id="allBar"></i></div>
+      <div class="num" id="allNum">0/0</div>
+    </div>
+    <div class="chips" id="envSummary"></div>
+    <div class="cats" id="cats"></div>
+  </section>
+
+  <section class="panel qc" id="qcPanel">
+    <h2>质检</h2>
+    <div id="qcBody"></div>
+  </section>
+
+  <div class="toolbar">
+    <div class="filters">
+      <button data-f="all" class="active">全部</button>
+      <button data-f="todo">未开始</button>
+      <button data-f="doing">进行中</button>
+      <button data-f="confirm">待确认</button>
+      <button data-f="done">已完成</button>
+      <button data-f="na">不适用</button>
+      <select id="catFilter">
+        <option value="all">全部类别</option>
+        <option value="site">A 站点</option>
+        <option value="index">B 索引</option>
+        <option value="tsp">C TSP</option>
+        <option value="menu">D 菜单权限</option>
+        <option value="extra">E 其他依赖</option>
+      </select>
+      <select id="levelFilter">
+        <option value="all">全部级别</option>
+        <option value="P0">仅 P0</option>
+        <option value="P1">仅 P1</option>
+        <option value="P2">仅 P2</option>
+      </select>
+      <select id="envFilter"><option value="all">全部环境</option></select>
+      <select id="ownerFilter"><option value="all">全部 owner</option></select>
+      <input id="search" placeholder="搜索标题 / 文件 / owner">
+    </div>
+    <div class="actions">
+      <span class="empty" id="count"></span>
+      <button id="copyTodo">复制未完成</button>
+      <button id="download">下载 .md</button>
+      <button id="exportJson" class="primary">导出 JSON</button>
+      <button id="importJson">导入 JSON</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+      <button id="resetAll">重置</button>
+    </div>
+  </div>
+
+  <main id="list"></main>
+
+  <section class="panel">
+    <h2>按执行对象汇总（站点 / 库 / 控制台）</h2>
+    <div id="targetBody"></div>
+    <div style="margin-top:10px"><button id="copyTargets" style="border:1px solid var(--line);background:#fff;padding:5px 12px;border-radius:8px;cursor:pointer;font-size:13px">复制汇总表</button></div>
+  </section>
+
+  <section class="panel">
+    <h2>待确认（不进完成率）</h2>
+    <ul class="pending" id="pending"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>附：范围外发现（只记录，不扩成待办）</h2>
+    <ul class="outside" id="outside"></ul>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- 示例数据：使用时整体替换下面 <script id="data"> 内的 JSON -->
+<script id="data" type="application/json">
+{
+  "meta": {
+    "title": "上线待办 · feature/xxx",
+    "range": "mc-example @ feature/xxx a1b2c3d｜改动 12 文件（+9 / -2 / 未跟踪 1）",
+    "date": "2025-01-01",
+    "release": "发布窗口 2025-01-01 22:00 · 发布单 #123",
+    "author": "",
+    "note": "含环境配置，勿提交公开仓库"
+  },
+  "items": [
+    {
+      "id": "A1", "category": "site",
+      "title": "发布 mc-shoppingmall-open-host",
+      "action": "先发 mc-shoppingmall-common，再发 open-host；发布后调用新路由验证",
+      "evidence": "mc-shoppingmall-open-host/.../controller/TiktokAppletController.java:24",
+      "where": "仓库 mallcoo-shopping-java / 模块 mc-shoppingmall-open-host；test → product",
+      "owner": "后端", "verify": "curl 新路由返回 200；TSP 投递 1 条任务被消费",
+      "target": "open-host",
+      "envs": ["test", "product"], "envStatus": {"test": "done", "product": "todo"},
+      "rollback": "回滚到上一发布包；新路由无调用方前可直接下线",
+      "level": "P0", "status": "todo", "note": ""
+    },
+    {
+      "id": "A2", "category": "site",
+      "title": "task-order-service 仅配置变更，需重启",
+      "action": "更新 product.properties 中 tsp 相关值后重启站点",
+      "evidence": "mc-shoppingmall-task-order-service/src/main/prop/product.properties:14",
+      "where": "task-order-service；product",
+      "owner": "运维", "verify": "启动日志无配置缺失；投递任务成功",
+      "target": "task-order-service",
+      "envs": ["test", "product"],
+      "level": "P1", "status": "todo", "note": ""
+    },
+    {
+      "id": "B1", "category": "index",
+      "title": "新增表 dwd_external_source_mapping 组合索引",
+      "action": "ALTER TABLE dwd_external_source_mapping ADD KEY idx_desm_dsi_et_tc_eri (data_source_id, entity_type, target_code, external_record_id)",
+      "evidence": "mc-user-identity/sql/mysql/04_dwd_external_task.sql:22",
+      "where": "MySQL / product 库；DBA 在上线前执行",
+      "owner": "DBA", "verify": "SHOW INDEX 出现该索引；EXPLAIN 目标查询命中",
+      "target": "MySQL(product)", "envs": ["product"],
+      "rollback": "ALTER TABLE dwd_external_source_mapping DROP INDEX idx_desm_dsi_et_tc_eri",
+      "level": "P0", "status": "todo", "note": ""
+    },
+    {
+      "id": "C1", "category": "tsp",
+      "title": "TSP 控制台注册路由 /TiktokApplet/ProductSync/item",
+      "action": "在 TSP 应用下新增路由，指向 open-host 站点；suffix 用 TiktokApplet_ProductSync",
+      "evidence": "mc-shoppingmall-task-order-service/.../TTProductSyncService.java:188",
+      "where": "TSP 控制台 > 应用 > 路由配置；mallcoo.tsp.app.id（application.properties:237）",
+      "owner": "后端", "verify": "控制台可见路由；投递任务后 open-host 日志有请求",
+      "target": "TSP 控制台", "envs": ["test", "product"],
+      "rollback": "控制台下线路由；代码回退到旧 routeUrl/suffix（在途任务先跑完或清队列）",
+      "deps": ["Q1"],
+      "level": "P0", "status": "todo", "note": "product 与 test appId 不同，需分别确认"
+    },
+    {
+      "id": "D1", "category": "menu",
+      "title": "MallMenu.xml 新增菜单节点并注册权限码",
+      "action": "新增 <menuNav title=\"商品同步\" permissionName=\"TiktokProductSync\" url=\"/MallProduct/Sync?mallID={mallID}\"/>；权限平台 siteID=14 注册；授权商场管理员",
+      "evidence": "net6/.../SysMenu/MallMenu.xml:22；ShoppingMall.Enum/PermissionType.cs:12",
+      "where": "CMS WebSite 站点；权限平台站点 ID=14",
+      "target": "CMS WebSite",
+      "owner": "后端 + 权限管理员",
+      "verify": "有权限账号菜单可见且可进页面；无权限账号菜单不可见、接口 403",
+      "level": "P1", "status": "todo", "note": "GroupMenu/ShopMenu 是否同步待产品确认"
+    },
+    {
+      "id": "E1", "category": "extra",
+      "title": "新增数据字典类型并初始化商场数据",
+      "action": "MallDataDictType 新增枚举值；按商场插入默认字典行（脚本幂等，可重复执行）",
+      "evidence": "net6/ShoppingMall.Shared/ShoppingMall.Enum/MallDataDictType.cs:12",
+      "where": "CMS 站点 + MySQL / 全商场",
+      "owner": "后端", "verify": "后台字典页面可见新类型；新商场开通时带默认值",
+      "target": "MySQL(product) + CMS WebSite", "envs": ["product"],
+      "rollback": "删除字典行并下线枚举引用；已产生业务数据需先评估",
+      "level": "P1", "status": "todo", "note": ""
+    }
+  ],
+  "pending": [
+    { "id": "Q1", "question": "product 环境 appId 由谁申请、走什么流程？", "owner": "运维", "impact": "C1 阻塞，任务无法投递" },
+    { "id": "Q2", "question": "GroupMenu / ShopMenu 是否也要加该节点？", "owner": "产品", "impact": "集团/店铺角色看不到菜单" }
+  ],
+  "outside": [
+    { "desc": "范围外发现：某接口日志打印手机号", "ref": "XxxService.java:88" }
+  ]
+}
+</script>
+<script>
+(function(){
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function hash(s){ var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return (h>>>0).toString(36); }
+  function safeName(s){ return String(s||'').replace(/[\\/:*?"<>|]/g,'_').trim() || '上线待办'; }
+
+  var mem={};
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return mem[k]==null?null:mem[k]; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){ mem[k]=v; } }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){ delete mem[k]; } }
+
+  var data;
+  try{ data = JSON.parse(document.getElementById('data').textContent); }
+  catch(e){
+    document.getElementById('list').innerHTML = '<p class="empty-tip">数据解析失败：'+esc(e.message)+'。请检查内嵌 JSON 是否合法。</p>';
+    return;
+  }
+  data = data || {};
+  var meta = data.meta || {};
+  var items = Array.isArray(data.items) ? data.items : [];
+  var pending = Array.isArray(data.pending) ? data.pending : [];
+  var outside = Array.isArray(data.outside) ? data.outside : [];
+
+  var CATS = [
+    {key:'site',  name:'A 需要发布的站点', short:'A 站点'},
+    {key:'index', name:'B 新增 / 变更表的索引', short:'B 索引'},
+    {key:'tsp',   name:'C TSP 需要的配置', short:'C TSP'},
+    {key:'menu',  name:'D 权限与菜单配置', short:'D 菜单权限'},
+    {key:'extra', name:'E 其他上线依赖（MQ / 三方 / 初始化数据 / 回滚）', short:'E 其他依赖'}
+  ];
+  var CATNAME = {}; CATS.forEach(function(c){ CATNAME[c.key]=c.short; });
+  var STATUS = {todo:'未开始', doing:'进行中', done:'已完成', confirm:'待确认', na:'不适用'};
+  var NEXT = {todo:'doing', doing:'done', done:'todo', confirm:'todo', na:'todo'};
+
+  var idKey = items.map(function(i){ return i.id; }).join(',');
+  var KEY = 'rt:' + hash((meta.title||'') + '|' + (meta.range||'') + '|' + idKey);
+  var SKEY = KEY + ':status';
+  var FKEY = KEY + ':filter';
+
+  var state = {};
+  try{ state = JSON.parse(lsGet(SKEY)) || {}; }catch(e){ state = {}; }
+  function save(){ lsSet(SKEY, JSON.stringify(state)); }
+
+  var itemById = {};
+  items.forEach(function(i){ itemById[i.id]=i; });
+
+  var ENV_MARK = {todo:'○', doing:'●', confirm:'!', done:'✓', na:'—'};
+  var ENV_NEXT = {todo:'doing', doing:'done', done:'na', na:'todo'};
+
+  function envsOf(i){
+    if(!i) return [];
+    if(Array.isArray(i.envs)) return i.envs.filter(function(e){ return e && e!=='all'; });
+    if(i.env && i.env!=='all') return [i.env];
+    return [];
+  }
+  function envStatusOf(id, env){
+    var st = state[id];
+    if(st && st.env && st.env[env]) return st.env[env];
+    var it = itemById[id];
+    if(it && it.envStatus && it.envStatus[env]) return it.envStatus[env];
+    if(it && it.status && STATUS[it.status]) return it.status;   // 旧数据：整体状态作为各环境默认
+    return 'todo';
+  }
+  function setEnvStatus(id, env, v){
+    state[id] = state[id] || {};
+    state[id].env = state[id].env || {};
+    state[id].env[env] = v;
+    save();
+  }
+  function aggStatus(vals){
+    if(!vals.length) return null;
+    if(vals.every(function(v){ return v==='na'; })) return 'na';
+    if(vals.every(function(v){ return v==='done' || v==='na'; })) return 'done';
+    if(vals.some(function(v){ return v==='doing'; })) return 'doing';
+    if(vals.some(function(v){ return v==='confirm'; })) return 'confirm';
+    return 'todo';
+  }
+  function statusOf(id){
+    var it = itemById[id];
+    var envs = envsOf(it);
+    if(envs.length){
+      var a = aggStatus(envs.map(function(e){ return envStatusOf(id, e); }));
+      if(a) return a;
+    }
+    if(state[id] && state[id].status) return state[id].status;
+    return (it && it.status) || 'todo';
+  }
+  /* 主状态与所有环境联动；单环境用卡片上的环境按钮 */
+  function setAllStatus(id, v){
+    var envs = envsOf(itemById[id]);
+    if(envs.length){ envs.forEach(function(e){ setEnvStatus(id, e, v); }); return; }
+    state[id] = state[id] || {};
+    state[id].status = v;
+    save();
+  }
+  function envKeys(){
+    var keys = [];
+    items.forEach(function(i){ envsOf(i).forEach(function(e){ if(keys.indexOf(e)<0) keys.push(e); }); });
+    return keys.sort();
+  }
+  function noteOf(id){
+    if(state[id] && typeof state[id].note === 'string') return state[id].note;
+    var it = itemById[id];
+    return (it && it.note) || '';
+  }
+
+  var filter = lsGet(FKEY) || 'all';
+  var catFilter = 'all', levelFilter = 'all', ownerFilter = 'all', envFilter = 'all', kw = '';
+
+  /* 环境下拉（来自所有条目的 envs 并集） */
+  (function initEnvFilter(){
+    var sel = document.getElementById('envFilter');
+    sel.innerHTML = '<option value="all">全部环境</option>'
+      + envKeys().map(function(e){ return '<option value="'+esc(e)+'">'+esc(e)+'</option>'; }).join('');
+  })();
+
+  /* owner 下拉 */
+  (function initOwnerFilter(){
+    var owners = [];
+    items.forEach(function(i){ if(i.owner && owners.indexOf(i.owner)<0) owners.push(i.owner); });
+    owners.sort();
+    var sel = document.getElementById('ownerFilter');
+    sel.innerHTML = '<option value="all">全部 owner</option>'
+      + owners.map(function(o){ return '<option value="'+esc(o)+'">'+esc(o)+'</option>'; }).join('');
+  })();
+
+  /* 依赖：被未完成的条目 / 未闭环的待确认项阻塞 */
+  function blockedBy(i){
+    var deps = Array.isArray(i.deps) ? i.deps : [];
+    var out = [];
+    deps.forEach(function(d){
+      var it = itemById[d];
+      if(it){
+        var s = statusOf(d);
+        if(s!=='done' && s!=='na') out.push(d);
+      } else {
+        // 指向待确认项
+        var p = null;
+        pending.some(function(x){ if(x.id===d){ p=x; return true; } return false; });
+        if(p){
+          var ps = p.status || 'todo';
+          if(ps!=='done' && ps!=='na') out.push(d);
+        } else {
+          out.push(d+'（未找到）');
+        }
+      }
+    });
+    return out;
+  }
+
+  /* 恢复上次的状态筛选高亮 */
+  (function initFilterUI(){
+    var btns = document.querySelectorAll('.filters button[data-f]');
+    var hit = false;
+    Array.prototype.forEach.call(btns, function(b){
+      b.classList.toggle('active', b.getAttribute('data-f') === filter);
+      if(b.getAttribute('data-f') === filter) hit = true;
+    });
+    if(!hit){ filter = 'all'; btns[0] && btns[0].classList.add('active'); }
+  })();
+
+  /* header */
+  document.getElementById('title').textContent = meta.title || '上线待办';
+  document.getElementById('mRange').textContent = meta.range || '—';
+  document.getElementById('mDate').textContent = meta.date || new Date().toISOString().slice(0,10);
+  document.getElementById('mNote').textContent = meta.note || '';
+  if(meta.release){ document.getElementById('mRelease').textContent = meta.release; }
+  else { document.getElementById('mReleaseWrap').style.display = 'none'; }
+
+  function counts(list){
+    var c = {total:0, eff:0, done:0, todo:0, doing:0, confirm:0, na:0, p0:0, p0left:0};
+    list.forEach(function(i){
+      var s = statusOf(i.id);
+      c.total++;
+      if(c[s] === undefined) c[s] = 0;
+      c[s]++;
+      if(s !== 'na') c.eff++;    // 不适用不计入分母
+      if(i.level==='P0'){ c.p0++; if(s!=='done' && s!=='na') c.p0left++; }
+    });
+    return c;
+  }
+  function pct(c){ return c.eff ? Math.round(c.done / c.eff * 100) : (c.total ? 100 : 0); }
+  function progText(c){ return c.done + '/' + c.eff + (c.na ? '（不适用 ' + c.na + '）' : ''); }
+
+  function renderCats(){
+    var html = CATS.map(function(cat){
+      var list = items.filter(function(i){ return i.category===cat.key; });
+      var c = counts(list);
+      return '<div class="cat '+cat.key+'" data-cat="'+cat.key+'">'
+        + '<div class="t"><span>'+esc(cat.short)+'</span><span>'+progText(c)+'</span></div>'
+        + '<div class="bar"><i style="width:'+pct(c)+'%"></i></div>'
+        + (c.total===0 ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">'
+            + (cat.key==='extra' ? '无（E 类可为空，需写依据）' : '无（需写判定依据）') + '</div>' : '')
+        + '</div>';
+    }).join('');
+    var box = document.getElementById('cats');
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('.cat'), function(el){
+      el.addEventListener('click', function(){
+        catFilter = el.getAttribute('data-cat');
+        document.getElementById('catFilter').value = catFilter;
+        render();
+      });
+    });
+  }
+
+  function renderEnvSummary(){
+    var keys = envKeys();
+    var box = document.getElementById('envSummary');
+    if(!keys.length){ box.innerHTML = '<span class="empty-tip">没有按环境拆分的条目</span>'; return; }
+    box.innerHTML = keys.map(function(e){
+      var list = items.filter(function(i){ return envsOf(i).indexOf(e)>=0; });
+      var done = 0, na = 0;
+      list.forEach(function(i){
+        var v = envStatusOf(i.id, e);
+        if(v==='done') done++;
+        if(v==='na') na++;
+      });
+      var eff = list.length - na;
+      var p = eff ? Math.round(done/eff*100) : (list.length ? 100 : 0);
+      return '<span class="chip"><b>'+esc(e)+'</b> '+done+'/'+eff+(na?'（不适用 '+na+'）':'')+'</span>'
+        + '<div class="bar" style="flex:0 0 90px;height:6px"><i style="width:'+p+'%"></i></div>';
+    }).join('');
+  }
+
+  function targetOf(i){
+    if(i.target) return i.target;
+    var w = String(i.where||'');
+    var first = w.split(/[；;]/)[0].trim();
+    return first || '未标注执行对象';
+  }
+
+  function renderTargets(){
+    var groups = {}, order = [];
+    items.forEach(function(i){
+      var t = targetOf(i);
+      if(!groups[t]){ groups[t] = []; order.push(t); }
+      groups[t].push(i);
+    });
+    var rows = order.map(function(t){
+      var list = groups[t];
+      var c = counts(list);
+      return {t:t, list:list, c:c};
+    });
+    rows.sort(function(a,b){ return (b.c.p0left - a.c.p0left) || (b.c.eff - b.c.done) - (a.c.eff - a.c.done); });
+    if(!rows.length){ document.getElementById('targetBody').innerHTML = '<p class="empty-tip">无</p>'; return; }
+    var html = '<table class="sumtable"><thead><tr><th>执行对象</th><th>条目</th><th>未完成</th><th>P0 剩余</th></tr></thead><tbody>'
+      + rows.map(function(r){
+          var ids = r.list.map(function(i){
+            var s = statusOf(i.id);
+            return esc(i.id) + (s==='done'?'✓':(s==='na'?'—':''));
+          }).join(' ');
+          var left = r.c.eff - r.c.done;
+          return '<tr><td>'+esc(r.t)+'</td><td class="ids">'+ids+'</td><td>'+left+'</td><td>'+(r.c.p0left||'')+'</td></tr>';
+        }).join('')
+      + '</tbody></table>';
+    document.getElementById('targetBody').innerHTML = html;
+  }
+
+  function passFilter(i){
+    var s = statusOf(i.id);
+    if(catFilter!=='all' && i.category!==catFilter) return false;
+    if(levelFilter!=='all' && (i.level||'')!==levelFilter) return false;
+    if(ownerFilter!=='all' && (i.owner||'')!==ownerFilter) return false;
+    if(envFilter!=='all' && envsOf(i).indexOf(envFilter)<0) return false;
+    if(filter!=='all' && s!==filter) return false;
+    if(kw){
+      var hay = [i.id,i.title,i.action,i.evidence,i.where,i.owner,i.verify,noteOf(i.id)].join(' ');
+      if(hay.toLowerCase().indexOf(kw.toLowerCase())<0) return false;
+    }
+    return true;
+  }
+
+  function cardHtml(i){
+    var s = statusOf(i.id);
+    var lv = i.level || 'P2';
+    var blk = blockedBy(i);
+    var deps = Array.isArray(i.deps) ? i.deps : [];
+    var envs = envsOf(i);
+    return '<div class="card s-'+s+'" data-id="'+esc(i.id)+'">'
+      + '<div class="head">'
+        + '<input type="checkbox" '+(s==='done'?'checked':'')+' data-act="toggle" title="标记完成">'
+        + '<div class="title"><em>'+esc(i.id)+'</em>'+esc(i.title)+'</div>'
+        + '<div class="badges">'
+          + '<span class="tag '+lv.toLowerCase()+'">'+esc(lv)+'</span>'
+          + '<span class="tag">'+esc(CATNAME[i.category]||i.category)+'</span>'
+          + '<span class="tag owner">'+esc(i.owner||'未指定')+'</span>'
+          + (envs.length ? '<span class="tag env" title="按环境分别推进">'+envs.map(function(e){ return esc(e)+ENV_MARK[envStatusOf(i.id,e)]; }).join(' / ')+'</span>' : '')
+          + (blk.length && s!=='done' && s!=='na' ? '<span class="tag blocked" title="依赖未闭环：'+esc(blk.join(', '))+'">被阻塞</span>' : '')
+        + '</div>'
+      + '</div>'
+      + '<div class="body">'
+        + (i.action ? '<div class="row"><div class="k">动作</div><div class="v">'+esc(i.action)+'</div></div>' : '')
+        + (i.where ? '<div class="row"><div class="k">落点</div><div class="v">'+esc(i.where)+'</div></div>' : '')
+        + (i.evidence ? '<div class="row"><div class="k">证据</div><div class="v"><code>'+esc(i.evidence)+'</code></div></div>' : '')
+        + (envs.length ? '<div class="row"><div class="k">环境</div><div class="v envs">'
+            + envs.map(function(e){
+                var es = envStatusOf(i.id, e);
+                return '<button class="envchip '+es+'" data-act="env" data-env="'+esc(e)+'" title="点击切换：未开始 → 进行中 → 已完成 → 不适用">'
+                  + esc(e)+' <b>'+ENV_MARK[es]+'</b> '+STATUS[es]+'</button>';
+              }).join('')
+            + '</div></div>' : '')
+        + (i.verify ? '<div class="row"><div class="k">验证</div><div class="v">'+esc(i.verify)+'</div></div>' : '')
+        + (deps.length ? '<div class="row"><div class="k">依赖</div><div class="v">'+esc(deps.join(', '))+(blk.length?' <span style="color:var(--red)">（未闭环：'+esc(blk.join(', '))+'）</span>':'')+'</div></div>' : '')
+        + (i.rollback ? '<div class="row"><div class="k">回滚</div><div class="v">'+esc(i.rollback)+'</div></div>' : '')
+      + '</div>'
+      + '<div class="ctl">'
+        + '<button class="status '+s+'" data-act="cycle">'+STATUS[s]+'</button>'
+        + '<input class="note" data-act="note" placeholder="备注（不适用/待确认必填理由）" value="'+esc(noteOf(i.id))+'">'
+      + '</div>'
+    + '</div>';
+  }
+
+  function validate(){
+    var errs = [], warns = [];
+    var seen = {};
+    items.forEach(function(i){
+      var id = i.id || '(无编号)';
+      if(seen[id]) errs.push(id + ' 编号重复');
+      seen[id] = true;
+      ['action','where','evidence','owner','verify'].forEach(function(k){
+        if(!i[k]) errs.push(id + ' 缺 ' + k);
+      });
+      if(i.level==='P0' && !i.rollback) warns.push(id + ' 是 P0 但没写回滚');
+      var s = statusOf(id);
+      if(s==='na' && !noteOf(id)) warns.push(id + ' 标记不适用但没写理由');
+      if(s==='confirm' && !noteOf(id)) warns.push(id + ' 待确认但没写找谁确认');
+      if(!CATNAME[i.category]) errs.push(id + ' 类别未知：' + i.category);
+    });
+    if(!items.length) errs.push('没有任何待办条目');
+    if(!pending.length) warns.push('没有登记待确认项（若确实没有可忽略）');
+    if(!meta.release) warns.push('未填发布窗口 / 发布单号（meta.release）');
+    function uniq(a){ return a.filter(function(x,idx){ return a.indexOf(x)===idx; }); }
+    return {errs:uniq(errs), warns:uniq(warns)};
+  }
+
+  function renderQC(){
+    var r = validate();
+    var box = document.getElementById('qcBody');
+    var panel = document.getElementById('qcPanel');
+    if(!r.errs.length && !r.warns.length){
+      panel.classList.remove('bad');
+      box.innerHTML = '<div class="ok">通过：字段齐全、编号唯一、状态说明完整。</div>';
+      return;
+    }
+    if(r.errs.length) panel.classList.add('bad'); else panel.classList.remove('bad');
+    var html = '';
+    if(r.errs.length){
+      html += '<div style="font-size:13px;color:var(--red);font-weight:600">阻塞 '+r.errs.length+' 项（补齐后才能交差）</div><ul>'
+        + r.errs.map(function(x){ return '<li><span class="lvl block">阻塞</span>'+esc(x)+'</li>'; }).join('') + '</ul>';
+    }
+    if(r.warns.length){
+      html += '<div style="font-size:13px;color:var(--amber);font-weight:600;margin-top:8px">建议 '+r.warns.length+' 项</div><ul>'
+        + r.warns.map(function(x){ return '<li><span class="lvl warn">建议</span>'+esc(x)+'</li>'; }).join('') + '</ul>';
+    }
+    box.innerHTML = html;
+  }
+
+  function render(){
+    var list = items.filter(passFilter);
+    var groups = CATS.map(function(cat){
+      var sub = list.filter(function(i){ return i.category===cat.key; });
+      if(!sub.length) return '';
+      var c = counts(sub);
+      return '<div class="group">'+esc(cat.name)
+        + '<small>'+progText(c)+'</small>'
+        + '<div class="bar"><i style="width:'+pct(c)+'%"></i></div></div>'
+        + sub.map(cardHtml).join('');
+    }).join('');
+
+    document.getElementById('list').innerHTML = groups || '<p class="empty-tip">当前筛选条件下没有待办。</p>';
+
+    var all = counts(items);
+    document.getElementById('allBar').style.width = pct(all)+'%';
+    document.getElementById('allNum').textContent = progText(all);
+    document.getElementById('mProg').textContent = pct(all)+'%（'+progText(all)+'）';
+    document.getElementById('mP0').textContent = all.p0left;
+    document.getElementById('count').textContent = list.length + ' / ' + all.total + ' 条';
+    renderCats();
+    renderEnvSummary();
+    renderTargets();
+    renderQC();
+  }
+
+  document.getElementById('list').addEventListener('click', function(e){
+    var btn = e.target.closest('[data-act]');
+    if(!btn) return;
+    var card = btn.closest('.card'); if(!card) return;
+    var id = card.getAttribute('data-id');
+    var act = btn.getAttribute('data-act');
+    state[id] = state[id] || {};
+    if(act==='toggle'){
+      setAllStatus(id, btn.checked ? 'done' : 'todo');
+      render(); return;
+    }
+    if(act==='cycle'){
+      var cur = statusOf(id);
+      setAllStatus(id, NEXT[cur] || 'todo');
+      render(); return;
+    }
+    if(act==='env'){
+      var env = btn.getAttribute('data-env');
+      setEnvStatus(id, env, ENV_NEXT[envStatusOf(id, env)] || 'todo');
+      render(); return;
+    }
+  });
+
+  document.getElementById('list').addEventListener('input', function(e){
+    var el = e.target;
+    if(el.getAttribute('data-act')!=='note') return;
+    var card = el.closest('.card'); if(!card) return;
+    var id = card.getAttribute('data-id');
+    state[id] = state[id] || {};
+    state[id].note = el.value;
+    save();
+  });
+
+  document.querySelector('.filters').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-f]'); if(!b) return;
+    filter = b.getAttribute('data-f');
+    Array.prototype.forEach.call(this.querySelectorAll('button'), function(x){ x.classList.remove('active'); });
+    b.classList.add('active');
+    lsSet(FKEY, filter);
+    render();
+  });
+  document.getElementById('catFilter').addEventListener('change', function(){ catFilter=this.value; render(); });
+  document.getElementById('levelFilter').addEventListener('change', function(){ levelFilter=this.value; render(); });
+  document.getElementById('ownerFilter').addEventListener('change', function(){ ownerFilter=this.value; render(); });
+  document.getElementById('envFilter').addEventListener('change', function(){ envFilter=this.value; render(); });
+  document.getElementById('search').addEventListener('input', function(){ kw=this.value.trim(); render(); });
+
+  /* 待确认 / 范围外 */
+  document.getElementById('pending').innerHTML = pending.length
+    ? pending.map(function(p){
+        var ps = p.status || 'todo';
+        var mark = (ps==='done'||ps==='na') ? '<span class="tag" style="color:var(--green);border-color:#bbf7d0;background:#f0fdf4">已闭环</span> ' : '';
+        return '<li>'+mark+'<b>'+esc(p.id||'')+'</b> '+esc(p.question)+(p.owner?'（'+esc(p.owner)+'）':'')+(p.impact?' — 影响：'+esc(p.impact):'')+'</li>';
+      }).join('')
+    : '<li class="empty-tip">无</li>';
+  document.getElementById('outside').innerHTML = outside.length
+    ? outside.map(function(o){ return '<li>'+esc(o.desc)+(o.ref?' <code>'+esc(o.ref)+'</code>':'')+'</li>'; }).join('')
+    : '<li class="empty-tip">无</li>';
+
+  /* 导出 */
+  function buildJSON(){
+    return JSON.stringify({
+      meta: Object.assign({}, meta, { exportedAt: new Date().toISOString() }),
+      progress: counts(items),
+      items: items.map(function(i){
+        return Object.assign({}, i, {
+          status: statusOf(i.id),
+          note: noteOf(i.id),
+          blockedBy: blockedBy(i),
+          envStatus: (function(){
+            var m = {};
+            envsOf(i).forEach(function(e){ m[e] = envStatusOf(i.id, e); });
+            return Object.keys(m).length ? m : undefined;
+          })()
+        });
+      }),
+      pending: pending,
+      outside: outside
+    }, null, 2);
+  }
+  function buildMD(){
+    var all = counts(items);
+    var out = [];
+    out.push('# ' + (meta.title||'上线待办'));
+    out.push('');
+    out.push('- 范围：' + (meta.range||'—'));
+    out.push('- 生成时间：' + (meta.date||''));
+    out.push('- 进度：已完成 ' + all.done + '/' + all.eff + '（不适用 ' + all.na + '，P0 剩 ' + all.p0left + '）');
+    if(meta.release) out.push('- 发布：' + meta.release);
+    out.push('');
+    CATS.forEach(function(cat){
+      var sub = items.filter(function(i){ return i.category===cat.key; });
+      out.push('## ' + cat.name);
+      out.push('');
+      if(!sub.length){ out.push('- 无'); out.push(''); return; }
+      sub.forEach(function(i){
+        var s = statusOf(i.id);
+        var n = noteOf(i.id);
+        out.push('- [' + (s==='done'?'x':' ') + '] **' + i.id + ' ' + i.title + '**（' + (i.level||'P2') + ' · ' + (i.owner||'未指定') + ' · ' + STATUS[s] + '）');
+        if(i.action) out.push('  - 动作：' + i.action);
+        if(i.where) out.push('  - 落点：' + i.where);
+        if(i.evidence) out.push('  - 证据：`' + i.evidence + '`');
+        if(i.verify) out.push('  - 验证：' + i.verify);
+        var envs = envsOf(i);
+        if(envs.length) out.push('  - 环境：' + envs.map(function(e){ return e + ' ' + ENV_MARK[envStatusOf(i.id,e)]; }).join(' / '));
+        var blk = blockedBy(i);
+        if(blk.length) out.push('  - 阻塞：依赖 ' + blk.join(', ') + ' 未闭环');
+        if(i.rollback) out.push('  - 回滚：' + i.rollback);
+        if(n) out.push('  - 备注：' + n);
+      });
+      out.push('');
+    });
+    out.push('## 待确认');
+    out.push('');
+    out.push(pending.length ? pending.map(function(p){ return '- ' + (p.id||'') + ' ' + p.question + (p.owner?'（'+p.owner+'）':'') + (p.impact?' — 影响：'+p.impact:''); }).join('\n') : '- 无');
+    out.push('');
+    if(outside.length){
+      out.push('## 附：范围外发现');
+      out.push('');
+      out.push(outside.map(function(o){ return '- ' + o.desc + (o.ref?' `'+o.ref+'`':''); }).join('\n'));
+    }
+    return out.join('\n');
+  }
+  function download(text, name, type){
+    var blob = new Blob([text], {type: type || 'text/plain;charset=utf-8'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+  var base = safeName((meta.title||'上线待办').replace(/[·\s]+/g,'-'));
+
+  document.getElementById('exportJson').addEventListener('click', function(){
+    download(buildJSON(), base + '.json', 'application/json;charset=utf-8'); toast('已导出 JSON');
+  });
+  document.getElementById('download').addEventListener('click', function(){
+    download(buildMD(), base + '.md', 'text/markdown;charset=utf-8'); toast('已下载 Markdown');
+  });
+  document.getElementById('copyTodo').addEventListener('click', function(){
+    var left = items.filter(function(i){ var s=statusOf(i.id); return s!=='done' && s!=='na'; });
+    var text = left.length ? left.map(function(i){
+      var s = statusOf(i.id);
+      return '[' + (i.level||'P2') + '] ' + i.id + ' ' + i.title + '（' + (i.owner||'未指定') + ' · ' + STATUS[s] + '）';
+    }).join('\n') : '全部已完成';
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast('已复制未完成清单（'+left.length+' 条）'); }, function(){ toast('复制失败，请手动选择'); });
+    } else { toast('当前环境不支持自动复制'); }
+  });
+  document.getElementById('copyTargets').addEventListener('click', function(){
+    var groups = {}, order = [];
+    items.forEach(function(i){
+      var t = targetOf(i);
+      if(!groups[t]){ groups[t] = []; order.push(t); }
+      groups[t].push(i);
+    });
+    var lines = ['| 执行对象 | 条目 | 未完成 | P0 剩余 |', '|---|---|---|---|'];
+    order.forEach(function(t){
+      var c = counts(groups[t]);
+      var ids = groups[t].map(function(i){
+        var s = statusOf(i.id);
+        return i.id + (s==='done'?'✓':(s==='na'?'—':''));
+      }).join(' ');
+      lines.push('| ' + t + ' | ' + ids + ' | ' + (c.eff-c.done) + ' | ' + (c.p0left||'') + ' |');
+    });
+    var text = lines.join('\n');
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast('已复制汇总表'); }, function(){ toast('复制失败'); });
+    } else { toast('当前环境不支持自动复制'); }
+  });
+
+  document.getElementById('importJson').addEventListener('click', function(){
+    document.getElementById('importFile').click();
+  });
+  document.getElementById('importFile').addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var incoming = JSON.parse(String(reader.result));
+        var list = Array.isArray(incoming.items) ? incoming.items : [];
+        var n = 0;
+        list.forEach(function(it){
+          if(!it.id || !itemById[it.id]) return;
+          state[it.id] = state[it.id] || {};
+          if(it.status && STATUS[it.status]) state[it.id].status = it.status;
+          if(typeof it.note === 'string') state[it.id].note = it.note;
+          if(it.envStatus && typeof it.envStatus === 'object'){
+            state[it.id].env = state[it.id].env || {};
+            Object.keys(it.envStatus).forEach(function(e){
+              if(STATUS[it.envStatus[e]]) state[it.id].env[e] = it.envStatus[e];
+            });
+          } else if(it.status && STATUS[it.status] && envsOf(itemById[it.id]).length){
+            state[it.id].env = state[it.id].env || {};
+            envsOf(itemById[it.id]).forEach(function(e){ state[it.id].env[e] = it.status; });
+          }
+          n++;
+        });
+        save(); render();
+        toast('已回导 ' + n + ' 条状态');
+      }catch(e){ toast('导入失败：JSON 解析错误'); }
+    };
+    reader.readAsText(f, 'utf-8');
+    this.value = '';
+  });
+
+  document.getElementById('resetAll').addEventListener('click', function(){
+    if(!confirm('清空本页的勾选与备注？')) return;
+    state = {}; lsDel(SKEY); render(); toast('已重置');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接口测试用例与报告</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --text:#1f2328; --muted:#6b7280; --line:#e5e7eb;
+    --green:#16a34a; --amber:#d97706; --red:#dc2626; --blue:#2563eb; --gray:#9ca3af;
+    --purple:#7c3aed;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:24px 16px 80px}
+  header h1{margin:0 0 6px;font-size:20px}
+  .meta{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 16px}
+  .meta b{color:var(--text);font-weight:600}
+
+  /* 进度看板 */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .panel h2{margin:0 0 12px;font-size:14px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+  .bar-row{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:13px}
+  .bar-row .lbl{flex:0 0 76px;color:var(--muted)}
+  .bar{flex:1;height:10px;background:#eef0f3;border-radius:999px;overflow:hidden}
+  .bar > i{display:block;height:100%;width:0;border-radius:999px;transition:width .3s}
+  .bar > i.exec{background:var(--blue)}
+  .bar > i.pass{background:var(--green)}
+  .bar-row .num{flex:0 0 auto;font-variant-numeric:tabular-nums;color:var(--text);font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 12px;font-size:13px}
+  .chip b{font-variant-numeric:tabular-nums}
+  .chip.pass{color:var(--green);border-color:#bbf7d0;background:#f0fdf4}
+  .chip.fail{color:var(--red);border-color:#fecaca;background:#fef2f2}
+  .chip.block{color:var(--amber);border-color:#fde68a;background:#fffbeb}
+  .chip.todo{color:var(--muted)}
+
+  /* 身份数据 */
+  .identities{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+  .ident{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
+  .ident .role{font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ident .kv{color:var(--muted);margin-top:4px;word-break:break-all}
+  .ident .kv b{color:var(--text);font-weight:600}
+  .ident code{background:#eef2f7;border-radius:4px;padding:1px 5px;font-size:12px;word-break:break-all}
+  .copy-mini{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--muted)}
+
+  /* 接口区 */
+  .api{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border-top:1px solid var(--line);padding:10px 0;font-size:13px}
+  .api:first-of-type{border-top:none}
+  .api .aid{font-weight:700;color:var(--blue);flex:0 0 auto}
+  .method{font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;background:#eef2ff;color:#3730a3}
+  .method.post{background:#ecfdf5;color:#065f46}
+  .method.put{background:#fffbeb;color:#92400e}
+  .method.del{background:#fef2f2;color:#991b1b}
+  .api .path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:var(--text)}
+  .api .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 8px;background:#fff}
+  .api .tag.tenant{color:var(--purple);border-color:#ddd6fe;background:#f5f3ff}
+  .api .src{color:var(--muted);font-size:12px;font-family:ui-monospace,Menlo,monospace}
+  .api .mini{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:150px}
+  .api .mini .bar{height:6px}
+  .api .mini .num{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+  /* 工具栏 */
+  .toolbar{position:sticky;top:0;z-index:10;background:rgba(245,246,248,.94);backdrop-filter:blur(6px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;margin:8px 0 14px;border-bottom:1px solid var(--line)}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .filters button{border:1px solid var(--line);background:#fff;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;font-size:13px}
+  .filters button.active{background:var(--text);color:#fff;border-color:var(--text)}
+  .filters select{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;font-size:13px;color:var(--text);max-width:220px}
+  .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .actions button{border:1px solid var(--line);background:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+  .actions button.primary{background:var(--green);border-color:var(--green);color:#fff}
+
+  /* 用例卡 */
+  .card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gray);border-radius:10px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .card.r-pass{border-left-color:var(--green)}
+  .card.r-fail{border-left-color:var(--red)}
+  .card.r-block{border-left-color:var(--amber)}
+  .card-head{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+  .card-head .left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  .cid{font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+  .ctitle{font-weight:600}
+  .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:#fff}
+  .badge.t-正常{color:#15803d;border-color:#bbf7d0;background:#f0fdf4}
+  .badge.t-边界{color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff}
+  .badge.t-异常{color:#b45309;border-color:#fde68a;background:#fffbeb}
+  .badge.t-鉴权{color:#991b1b;border-color:#fecaca;background:#fef2f2}
+  .badge.t-租户隔离{color:#6d28d9;border-color:#ddd6fe;background:#f5f3ff}
+  .badge.t-业务规则{color:#0e7490;border-color:#a5f3fc;background:#ecfeff}
+  .badge.t-并发幂等{color:#a16207;border-color:#fde68a;background:#fefce8}
+  .badge.t-契约兼容{color:#475569;border-color:#e2e8f0;background:#f8fafc}
+  .badge.p0{color:#fff;background:var(--red);border-color:var(--red)}
+  .badge.p1{color:#fff;background:var(--amber);border-color:var(--amber)}
+  .badge.p2{color:var(--muted)}
+  .result-sel{border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px;background:#fff}
+  .result-sel[data-v="pass"]{color:var(--green);border-color:#bbf7d0;background:#f0fdf4}
+  .result-sel[data-v="fail"]{color:var(--red);border-color:#fecaca;background:#fef2f2}
+  .result-sel[data-v="block"]{color:var(--amber);border-color:#fde68a;background:#fffbeb}
+  .head-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .dur-wrap{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px}
+  .dur-input{width:72px;border:1px solid var(--line);border-radius:6px;padding:3px 6px;font:inherit;font-size:12px;text-align:right}
+
+  .row{display:flex;gap:10px;margin-top:8px;font-size:13px}
+  .row .label{flex:0 0 62px;color:var(--muted)}
+  .row .val{flex:1;min-width:0;word-break:break-word}
+  .row .val.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+  pre{margin:0;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:12.5px;overflow-x:auto;line-height:1.55;white-space:pre-wrap;word-break:break-all}
+  pre .m{color:#7dd3fc;font-weight:700}
+  .req-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .req-head .k{color:var(--muted);font-size:13px}
+  .expect{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+  .expect .k{color:var(--green);font-weight:600}
+  .actual{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+  .actual .k{color:var(--muted);font-weight:600}
+  .actual.fail{background:#fef2f2;border-color:#fecaca}
+  .actual.fail .k{color:var(--red)}
+  .actual textarea{width:100%;min-height:52px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;resize:vertical;margin-top:4px}
+  .evidence{margin-top:6px;font-size:12.5px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+  .note{margin-top:8px;display:none}
+  .note textarea{width:100%;min-height:56px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;resize:vertical}
+  .card.r-fail .note,.card.r-block .note{display:block}
+  .note-print{display:none;margin-top:8px;font-size:13px}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+  .toast.show{opacity:1}
+  .empty{color:var(--muted);font-size:13px}
+  @media print{
+    .toolbar,.filters,.actions,.note,.toast,.copy-mini,.req-head button{display:none!important}
+    .actual textarea{display:none!important}
+    .note-print{display:block}
+    body{background:#fff}
+    .wrap{max-width:none;padding:0}
+    .card,.panel{break-inside:avoid;box-shadow:none}
+    pre{background:#f5f6f8;color:#1f2328}
+    pre .m{color:#1d4ed8}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <section class="panel">
+    <h2>进度</h2>
+    <div class="bar-row"><span class="lbl">执行进度</span><span class="bar"><i class="exec" id="barExec"></i></span><span class="num" id="numExec">0/0</span></div>
+    <div class="bar-row"><span class="lbl">通过率</span><span class="bar"><i class="pass" id="barPass"></i></span><span class="num" id="numPass">0%</span></div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="panel" id="identPanel">
+    <h2>身份与租户数据</h2>
+    <div class="identities" id="identities"></div>
+  </section>
+
+  <section class="panel" id="apiPanel">
+    <h2>接口清单</h2>
+    <div id="apis"></div>
+  </section>
+
+  <div class="toolbar">
+    <div class="filters" id="filters">
+      <button data-f="all" class="active">全部</button>
+      <button data-f="todo">未执行</button>
+      <button data-f="pass">通过</button>
+      <button data-f="fail">失败</button>
+      <button data-f="block">阻塞</button>
+      <select id="apiFilter"></select>
+      <select id="typeFilter"></select>
+    </div>
+    <div class="actions">
+      <span class="empty" id="count"></span>
+      <button id="copyFail">复制失败清单</button>
+      <button id="download">下载 .md</button>
+      <button id="exportJson" class="primary">导出 JSON</button>
+      <button id="resetAll">重置</button>
+    </div>
+  </div>
+
+  <main id="cases"></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- 示例数据：使用时整体替换下面 <script id="data"> 内的 JSON -->
+<script id="data" type="application/json">
+{
+  "meta": {
+    "title": "订单接口测试",
+    "env": "test",
+    "baseUrl": "https://test-api.example.com",
+    "date": "2025-01-01",
+    "executor": "",
+    "note": "含测试环境凭证，勿提交到公开仓库"
+  },
+  "identities": [
+    {"role": "C端会员", "account": "13800000001", "userId": "9001", "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1aWQiOjkwMDF9.abc123", "tenant": "mallId=1001 shopId=2001"},
+    {"role": "B端管理员", "account": "admin@1001", "cookie": "JSESSIONID=ABC123DEF456", "tenant": "mallId=1001 groupId=3001"},
+    {"role": "B端管理员（B租户）", "account": "admin@1002", "cookie": "JSESSIONID=XYZ789", "tenant": "mallId=1002 groupId=3002"}
+  ],
+  "apis": [
+    {"id": "A1", "name": "订单列表", "method": "GET", "path": "/admin/order/list", "auth": "B端 Cookie", "tenant": "X-Mall-Id 必填", "source": "OrderController#list:42"},
+    {"id": "A2", "name": "订单详情", "method": "GET", "path": "/admin/order/detail", "auth": "B端 Cookie", "tenant": "X-Mall-Id 必填", "source": "OrderController#detail:58"}
+  ],
+  "cases": [
+    {
+      "id": "C1", "apiId": "A1", "title": "正常查询第一页", "type": "正常", "priority": "P0",
+      "source": "OrderController#list:42",
+      "precondition": "mallId=1001 下存在 3 条订单",
+      "request": {"method": "GET", "url": "/admin/order/list?page=1&size=10", "headers": {"Cookie": "JSESSIONID=ABC123DEF456", "X-Mall-Id": "1001"}, "body": null},
+      "data": "mallId=1001，账号 admin@1001，库内 3 条订单",
+      "expect": "HTTP 200，code=0，data.total=3，data.list 长度=3",
+      "actual": "", "duration": "", "result": "", "evidence": ""
+    },
+    {
+      "id": "C2", "apiId": "A1", "title": "size 超过上限 101", "type": "边界", "priority": "P1",
+      "source": "OrderService#page:88 size 校验 1~100",
+      "precondition": "同上",
+      "request": {"method": "GET", "url": "/admin/order/list?page=1&size=101", "headers": {"Cookie": "JSESSIONID=ABC123DEF456", "X-Mall-Id": "1001"}, "body": null},
+      "data": "size=101（上限 100 + 1）",
+      "expect": "HTTP 400 或 code=400，提示 size 范围 1~100",
+      "actual": "", "duration": "", "result": "", "evidence": ""
+    },
+    {
+      "id": "C3", "apiId": "A1", "title": "缺 X-Mall-Id 头", "type": "租户隔离", "priority": "P0",
+      "source": "OrderController#list:42 @RequestHeader(\"X-Mall-Id\")",
+      "precondition": "有效 B 端 Cookie",
+      "request": {"method": "GET", "url": "/admin/order/list?page=1&size=10", "headers": {"Cookie": "JSESSIONID=ABC123DEF456"}, "body": null},
+      "data": "不带 X-Mall-Id",
+      "expect": "HTTP 400，拒绝并提示缺少租户标识，不落默认租户",
+      "actual": "", "duration": "", "result": "", "evidence": ""
+    },
+    {
+      "id": "C4", "apiId": "A2", "title": "A 租户身份查 B 租户订单（水平越权）", "type": "鉴权", "priority": "P0",
+      "source": "OrderMapper.xml 是否带 mall_id 条件",
+      "precondition": "订单 id=11 属于 mallId=1002",
+      "request": {"method": "GET", "url": "/admin/order/detail?id=11", "headers": {"Cookie": "JSESSIONID=ABC123DEF456", "X-Mall-Id": "1001"}, "body": null},
+      "data": "身份 mallId=1001，目标数据 mallId=1002",
+      "expect": "HTTP 403 或 code!=0，data 为 null",
+      "actual": "", "duration": "", "result": "", "evidence": ""
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function hash(s){ var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return (h>>>0).toString(36); }
+  function safeName(s){ return String(s||'').replace(/[\\/:*?"<>|]/g,'_').trim() || '接口测试'; }
+
+  var mem={};
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return mem[k]==null?null:mem[k]; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){ mem[k]=v; } }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){ delete mem[k]; } }
+
+  var data;
+  try { data = JSON.parse(document.getElementById('data').textContent); }
+  catch(e){
+    document.getElementById('cases').innerHTML = '<p class="empty">数据解析失败：'+esc(e.message)+'。请检查内嵌 JSON 是否合法。</p>';
+    return;
+  }
+  data = data || {};
+  var meta = data.meta || {};
+  var identities = Array.isArray(data.identities) ? data.identities : [];
+  var apis = Array.isArray(data.apis) ? data.apis : [];
+  var cases = Array.isArray(data.cases) ? data.cases : [];
+
+  var apiById = {};
+  apis.forEach(function(a){ if(a && a.id!=null) apiById[a.id]=a; });
+  var caseById = {};
+  cases.forEach(function(c){ if(c && c.id!=null) caseById[c.id]=c; });
+
+  var idSet = cases.map(function(c){ return c.id; }).sort().join(',');
+  var KEY = 'at:' + hash((meta.title||'') + '|' + (meta.baseUrl||'') + '|' + idSet);
+  var TKEY = KEY + ':titles';
+  var FKEY = KEY + ':filter';
+
+  var state = {};
+  try { state = JSON.parse(lsGet(KEY)) || {}; } catch(e){ state = {}; }
+  var titleHashes = {};
+  try { titleHashes = JSON.parse(lsGet(TKEY)) || {}; } catch(e){ titleHashes = {}; }
+  var titlesChanged = false;
+  cases.forEach(function(c){
+    var th = hash(c.title||'');
+    if(titleHashes[c.id]!==undefined && titleHashes[c.id]!==th){ delete state[c.id]; titlesChanged=true; }
+    titleHashes[c.id]=th;
+  });
+  lsSet(TKEY, JSON.stringify(titleHashes));
+  if(titlesChanged) lsSet(KEY, JSON.stringify(state));
+
+  var filter = lsGet(FKEY) || 'all';
+  var apiFilter = 'all';
+  var typeFilter = 'all';
+
+  function getS(id){
+    var base = {result:'', actual:'', evidence:'', note:'', duration:''};
+    var c = caseById[id];
+    if(c){
+      if(c.result) base.result = c.result;
+      if(c.actual) base.actual = c.actual;
+      if(c.duration) base.duration = c.duration;
+      if(c.evidence) base.evidence = c.evidence;
+      if(c.note) base.note = c.note;
+    }
+    return state[id] || base;
+  }
+  function setS(id, patch){ state[id] = Object.assign({result:'',actual:'',evidence:'',note:'',duration:''}, getS(id), patch); }
+  function save(){ lsSet(KEY, JSON.stringify(state)); }
+  var saveTimer=null;
+  function saveDebounced(){ clearTimeout(saveTimer); saveTimer=setTimeout(save,300); }
+
+  /* ---------- 头部 ---------- */
+  document.getElementById('title').textContent = meta.title || '接口测试用例与报告';
+  var m = [];
+  if(meta.env) m.push('<span><b>环境</b> '+esc(meta.env)+'</span>');
+  if(meta.baseUrl) m.push('<span><b>BaseURL</b> '+esc(meta.baseUrl)+'</span>');
+  if(meta.date) m.push('<span><b>日期</b> '+esc(meta.date)+'</span>');
+  if(meta.executor) m.push('<span><b>执行人</b> '+esc(meta.executor)+'</span>');
+  m.push('<span><b>接口</b> '+apis.length+'</span>');
+  m.push('<span><b>用例</b> '+cases.length+'</span>');
+  if(meta.note) m.push('<span><b>注意</b> '+esc(meta.note)+'</span>');
+  document.getElementById('meta').innerHTML = m.join('');
+
+  /* ---------- 身份数据 ---------- */
+  if(identities.length){
+    document.getElementById('identities').innerHTML = identities.map(function(it){
+      var secret = it.token || it.cookie || '';
+      var label = it.token ? 'token' : (it.cookie ? 'cookie' : '');
+      var kv = [];
+      if(it.account) kv.push('<b>账号</b> '+esc(it.account));
+      if(it.userId) kv.push('<b>userId</b> '+esc(it.userId));
+      if(it.tenant) kv.push('<b>租户</b> '+esc(it.tenant));
+      return '<div class="ident">'+
+        '<div class="role"><span>'+esc(it.role||'身份')+'</span>'+
+          (secret?'<button class="copy-mini" data-copy="'+esc(secret)+'">复制 '+esc(label)+'</button>':'')+
+        '</div>'+
+        (kv.length?'<div class="kv">'+kv.join(' · ')+'</div>':'')+
+        (secret?'<div class="kv"><b>'+esc(label)+'</b> <code>'+esc(secret)+'</code></div>':'')+
+      '</div>';
+    }).join('');
+  } else {
+    document.getElementById('identPanel').style.display = 'none';
+  }
+
+  /* ---------- 接口清单 ---------- */
+  function apiStats(apiId){
+    var list = cases.filter(function(c){ return c.apiId===apiId; });
+    var done=0, pass=0, fail=0, block=0;
+    list.forEach(function(c){
+      var r = getS(c.id).result;
+      if(r) done++;
+      if(r==='pass') pass++;
+      if(r==='fail') fail++;
+      if(r==='block') block++;
+    });
+    return {total:list.length, done:done, pass:pass, fail:fail, block:block};
+  }
+  function methodCls(mt){
+    mt = String(mt||'GET').toUpperCase();
+    if(mt==='POST') return 'post';
+    if(mt==='PUT'||mt==='PATCH') return 'put';
+    if(mt==='DELETE') return 'del';
+    return '';
+  }
+  function renderApis(){
+    var host = document.getElementById('apis');
+    if(!apis.length){ host.innerHTML='<p class="empty">（无接口）</p>'; return; }
+    host.innerHTML = apis.map(function(a){
+      var s = apiStats(a.id);
+      var pct = s.total ? Math.round(s.done/s.total*100) : 0;
+      return '<div class="api">'+
+        '<span class="aid">'+esc(a.id)+'</span>'+
+        '<span class="method '+methodCls(a.method)+'">'+esc(String(a.method||'GET').toUpperCase())+'</span>'+
+        '<span class="path">'+esc(a.path||'')+'</span>'+
+        '<span>'+esc(a.name||'')+'</span>'+
+        (a.auth?'<span class="tag">'+esc(a.auth)+'</span>':'')+
+        (a.tenant?'<span class="tag tenant">'+esc(a.tenant)+'</span>':'')+
+        (a.source?'<span class="src">'+esc(a.source)+'</span>':'')+
+        '<span class="mini"><span class="bar"><i class="exec" style="width:'+pct+'%"></i></span>'+
+          '<span class="num">'+s.done+'/'+s.total+(s.fail?' · 失败 '+s.fail:'')+'</span></span>'+
+      '</div>';
+    }).join('');
+  }
+
+  /* ---------- 进度 ---------- */
+  function durMs(v){
+    if(v==null || v==='') return null;
+    var m = String(v).match(/([\d.]+)\s*(ms|s|秒|毫秒)?/i);
+    if(!m) return null;
+    var n = parseFloat(m[1]); if(isNaN(n)) return null;
+    var u = (m[2]||'ms').toLowerCase();
+    return (u==='s'||u==='秒') ? n*1000 : n;
+  }
+  function stats(){
+    var s = {total:cases.length, done:0, pass:0, fail:0, block:0, todo:0, durCount:0, durSum:0, durMax:null, durMaxId:''};
+    cases.forEach(function(c){
+      var st = getS(c.id), r = st.result;
+      if(r) s.done++;
+      if(r==='pass') s.pass++;
+      else if(r==='fail') s.fail++;
+      else if(r==='block') s.block++;
+      else s.todo++;
+      var ms = r ? durMs(st.duration) : null;
+      if(ms!=null){ s.durCount++; s.durSum+=ms; if(s.durMax==null || ms>s.durMax){ s.durMax=ms; s.durMaxId=c.id; } }
+    });
+    s.durAvg = s.durCount ? Math.round(s.durSum/s.durCount) : null;
+    return s;
+  }
+  function renderProgress(){
+    var s = stats();
+    var execPct = s.total ? Math.round(s.done/s.total*100) : 0;
+    var passPct = s.done ? Math.round(s.pass/s.done*100) : 0;
+    document.getElementById('barExec').style.width = execPct+'%';
+    document.getElementById('barPass').style.width = passPct+'%';
+    document.getElementById('numExec').textContent = s.done+'/'+s.total+'（'+execPct+'%）';
+    document.getElementById('numPass').textContent = passPct+'%（通过 '+s.pass+'/'+s.done+'）';
+    document.getElementById('chips').innerHTML =
+      '<span class="chip pass">通过 <b>'+s.pass+'</b></span>'+
+      '<span class="chip fail">失败 <b>'+s.fail+'</b></span>'+
+      '<span class="chip block">阻塞 <b>'+s.block+'</b></span>'+
+      '<span class="chip todo">未执行 <b>'+s.todo+'</b></span>'+
+      '<span class="chip">合计 <b>'+s.total+'</b></span>'+
+      (s.durCount ? '<span class="chip">平均耗时 <b>'+s.durAvg+'ms</b></span>'+
+        '<span class="chip">最慢 <b>'+esc(s.durMaxId)+' '+Math.round(s.durMax)+'ms</b></span>' : '');
+  }
+
+  /* ---------- curl 生成 ---------- */
+  function buildCurl(c){
+    var r = c.request || {};
+    var base = (meta.baseUrl||'').replace(/\/$/,'');
+    var url = r.url || '';
+    var full = /^https?:\/\//.test(url) ? url : (base + (url.charAt(0)==='/'?'':'/') + url);
+    var mt = String(r.method||'GET').toUpperCase();
+    var parts = ['curl -sS -X '+mt+' \''+full+'\''];
+    var h = r.headers || {};
+    Object.keys(h).forEach(function(k){
+      if(h[k]==null || h[k]==='') return;
+      parts.push("  -H '"+k+': '+String(h[k]).replace(/'/g,"'\\''")+"'");
+    });
+    if(r.body!=null && r.body!==''){
+      var body = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
+      parts.push("  -d '"+body.replace(/'/g,"'\\''")+"'");
+    }
+    return parts.join(' \\\n');
+  }
+
+  /* ---------- 用例卡 ---------- */
+  function renderCard(c){
+    var st = getS(c.id);
+    var r = c.request || {};
+    var mt = String(r.method||'GET').toUpperCase();
+    var curl = buildCurl(c);
+    var curlHTML = esc(curl).replace(/^(curl -sS -X )(\w+)/, function(_,p1,p2){ return p1+'<span class="m">'+p2+'</span>'; });
+    var api = apiById[c.apiId] || {};
+    var actualCls = st.result==='fail' ? 'actual fail' : 'actual';
+    return ''+
+    '<article class="card r-'+(st.result||'todo')+'" data-id="'+esc(c.id)+'">'+
+      '<div class="card-head">'+
+        '<div class="left">'+
+          '<span class="cid">'+esc(c.id)+'</span>'+
+          '<span class="ctitle">'+esc(c.title||'')+'</span>'+
+          '<span class="badge t-'+esc(c.type||'')+'">'+esc(c.type||'未分类')+'</span>'+
+          (c.priority?'<span class="badge '+String(c.priority).toLowerCase()+'">'+esc(c.priority)+'</span>':'')+
+          '<span class="badge">'+esc(c.apiId||'')+' '+esc(api.name||'')+'</span>'+
+        '</div>'+
+        '<span class="head-right">'+
+          '<span class="dur-wrap">耗时 <input class="dur-input" value="'+esc(st.duration||'')+'" placeholder="42ms"></span>'+
+          '<select class="result-sel" data-v="'+esc(st.result)+'">'+
+            '<option value=""'+(st.result===''?' selected':'')+'>未执行</option>'+
+            '<option value="pass"'+(st.result==='pass'?' selected':'')+'>通过</option>'+
+            '<option value="fail"'+(st.result==='fail'?' selected':'')+'>失败</option>'+
+            '<option value="block"'+(st.result==='block'?' selected':'')+'>阻塞</option>'+
+          '</select>'+
+        '</span>'+
+      '</div>'+
+      (c.source?'<div class="row"><span class="label">来源</span><span class="val mono">'+esc(c.source)+'</span></div>':'')+
+      (c.precondition?'<div class="row"><span class="label">前置</span><span class="val">'+esc(c.precondition)+'</span></div>':'')+
+      (c.data?'<div class="row"><span class="label">测试数据</span><span class="val">'+esc(c.data)+'</span></div>':'')+
+      '<div class="row"><span class="label">请求</span><span class="val">'+
+        '<div class="req-head"><span class="k">'+esc(mt)+' '+esc(r.url||'')+'</span>'+
+        '<button class="copy-mini" data-copy="'+esc(curl)+'">复制 curl</button></div>'+
+        '<pre>'+curlHTML+'</pre>'+
+      '</span></div>'+
+      '<div class="expect"><span class="k">期望：</span>'+esc(c.expect||'（未填写）')+'</div>'+
+      '<div class="'+actualCls+'"><span class="k">实际：</span>'+
+        (st.actual?esc(st.actual):'<span class="empty">未填写</span>')+
+        '<textarea class="actual-input" placeholder="填写实际响应：状态码 / 关键字段 / 耗时…">'+esc(st.actual)+'</textarea>'+
+        (st.evidence?'<div class="evidence">证据：'+esc(st.evidence)+'</div>':'')+
+      '</div>'+
+      '<div class="note"><textarea class="note-input" placeholder="失败 / 阻塞说明：复现步骤、疑似原因、解除阻塞需要什么…">'+esc(st.note)+'</textarea></div>'+
+      '<div class="note-print">'+(st.note?'备注：'+esc(st.note):'')+'</div>'+
+    '</article>';
+  }
+
+  function render(){
+    var host = document.getElementById('cases');
+    var visible = cases.filter(function(c){
+      if(apiFilter!=='all' && c.apiId!==apiFilter) return false;
+      if(typeFilter!=='all' && c.type!==typeFilter) return false;
+      if(filter==='all') return true;
+      var r = getS(c.id).result;
+      if(filter==='todo') return !r;
+      return r===filter;
+    });
+    host.innerHTML = visible.length ? visible.map(renderCard).join('') : '<p class="empty">'+(cases.length?'没有匹配的用例。':'（无用例）')+'</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('#filters button'), function(x){ x.classList.toggle('active', x.dataset.f===filter); });
+    var s = stats();
+    document.getElementById('count').textContent = '共 '+s.total+' 条 · 通过 '+s.pass+' · 失败 '+s.fail+' · 阻塞 '+s.block+' · 未执行 '+s.todo;
+    renderApis();
+    renderProgress();
+  }
+
+  /* ---------- 交互 ---------- */
+  document.getElementById('cases').addEventListener('change', function(e){
+    var card = e.target.closest('.card'); if(!card) return;
+    var id = card.dataset.id;
+    if(e.target.classList.contains('result-sel')){
+      var v = e.target.value;
+      setS(id, {result:v}); save();
+      card.className = 'card r-'+(v||'todo');
+      e.target.dataset.v = v;
+      renderApis(); renderProgress();
+      var s = stats();
+      document.getElementById('count').textContent = '共 '+s.total+' 条 · 通过 '+s.pass+' · 失败 '+s.fail+' · 阻塞 '+s.block+' · 未执行 '+s.todo;
+    }
+  });
+  document.getElementById('cases').addEventListener('input', function(e){
+    var card = e.target.closest('.card'); if(!card) return;
+    var id = card.dataset.id;
+    if(e.target.classList.contains('actual-input')){ setS(id, {actual:e.target.value}); saveDebounced(); }
+    else if(e.target.classList.contains('dur-input')){ setS(id, {duration:e.target.value}); saveDebounced(); renderProgress(); }
+    else if(e.target.classList.contains('note-input')){
+      setS(id, {note:e.target.value}); saveDebounced();
+      var np = card.querySelector('.note-print');
+      if(np) np.textContent = e.target.value ? '备注：'+e.target.value : '';
+    }
+  });
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('[data-copy]');
+    if(!b) return;
+    copyText(b.dataset.copy).then(function(){ toast('已复制'); }, function(){ toast('复制失败'); });
+  });
+
+  document.getElementById('filters').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    filter = b.dataset.f; lsSet(FKEY, filter); render();
+  });
+  document.getElementById('filters').addEventListener('change', function(e){
+    if(e.target.id==='apiFilter'){ apiFilter = e.target.value; render(); }
+    if(e.target.id==='typeFilter'){ typeFilter = e.target.value; render(); }
+  });
+
+  (function initSelects(){
+    var af = document.getElementById('apiFilter');
+    af.innerHTML = '<option value="all">全部接口</option>' + apis.map(function(a){
+      return '<option value="'+esc(a.id)+'">'+esc(a.id)+' '+esc(a.name||a.path||'')+'</option>';
+    }).join('');
+    var types = [];
+    cases.forEach(function(c){ if(c.type && types.indexOf(c.type)<0) types.push(c.type); });
+    var tf = document.getElementById('typeFilter');
+    tf.innerHTML = '<option value="all">全部类型</option>' + types.map(function(t){
+      return '<option value="'+esc(t)+'">'+esc(t)+'</option>';
+    }).join('');
+  })();
+
+  document.getElementById('resetAll').addEventListener('click', function(){
+    if(!confirm('确定清空所有执行结果、实际响应和备注？')) return;
+    state = {}; lsDel(KEY); lsDel(TKEY); lsDel(FKEY);
+    filter='all'; apiFilter='all'; typeFilter='all';
+    document.getElementById('apiFilter').value='all';
+    document.getElementById('typeFilter').value='all';
+    render(); toast('已重置');
+  });
+
+  /* ---------- 导出 ---------- */
+  function buildMarkdown(){
+    var s = stats();
+    var md = '# '+(meta.title||'接口测试')+' — 用例与报告\n\n';
+    md += '- 环境：'+(meta.env||'')+' '+(meta.baseUrl||'')+'\n';
+    md += '- 日期：'+(meta.date||'')+'\n';
+    md += '- 进度：已执行 '+s.done+'/'+s.total+'，通过 '+s.pass+'，失败 '+s.fail+'，阻塞 '+s.block+'，未执行 '+s.todo+'\n';
+    if(s.durCount) md += '- 耗时：平均 '+s.durAvg+'ms，最慢 '+s.durMaxId+' '+Math.round(s.durMax)+'ms\n';
+    md += '\n';
+    if(identities.length){
+      md += '## 身份与租户数据\n\n';
+      identities.forEach(function(it){
+        md += '- '+(it.role||'')+'：账号 '+(it.account||'')+
+          (it.userId?' / userId '+it.userId:'')+
+          (it.token?' / token '+it.token:'')+
+          (it.cookie?' / cookie '+it.cookie:'')+
+          (it.tenant?' / 租户 '+it.tenant:'')+'\n';
+      });
+      md += '\n';
+    }
+    md += '## 接口清单\n\n';
+    apis.forEach(function(a){
+      var st = apiStats(a.id);
+      md += '- '+a.id+' '+String(a.method||'GET').toUpperCase()+' '+a.path+' '+a.name+
+        '（'+st.done+'/'+st.total+'，失败 '+st.fail+'）\n';
+    });
+    md += '\n## 用例\n\n';
+    cases.forEach(function(c){
+      var st = getS(c.id);
+      var label = st.result==='pass'?'通过':(st.result==='fail'?'失败':(st.result==='block'?'阻塞':'未执行'));
+      md += '### '+c.id+' '+(c.title||'')+'（'+(c.type||'')+' / '+(c.priority||'')+'）\n\n';
+      md += '- 结论：'+label+'\n';
+      if(c.source) md += '- 来源：'+c.source+'\n';
+      if(c.precondition) md += '- 前置：'+c.precondition+'\n';
+      if(c.data) md += '- 测试数据：'+c.data+'\n';
+      md += '- 请求：\n```bash\n'+buildCurl(c)+'\n```\n';
+      md += '- 期望：'+(c.expect||'')+'\n';
+      if(st.actual) md += '- 实际：'+st.actual+'\n';
+      if(st.duration) md += '- 耗时：'+st.duration+'\n';
+      if(st.evidence) md += '- 证据：'+st.evidence+'\n';
+      if(st.note) md += '- 备注：'+st.note+'\n';
+      md += '\n';
+    });
+    return md;
+  }
+
+  function buildFailList(){
+    var fails = cases.filter(function(c){ var r=getS(c.id).result; return r==='fail'||r==='block'; });
+    if(!fails.length) return '（无失败 / 阻塞用例）';
+    var out = '失败 / 阻塞清单（'+fails.length+' 条）\n\n';
+    fails.forEach(function(c){
+      var st = getS(c.id);
+      out += '['+(st.result==='fail'?'失败':'阻塞')+'] '+c.id+' '+(c.title||'')+'\n';
+      out += '  期望：'+(c.expect||'')+'\n';
+      if(st.actual) out += '  实际：'+st.actual+'\n';
+      if(st.note) out += '  说明：'+st.note+'\n';
+      out += '  curl：'+buildCurl(c).replace(/\n\s*/g,' ')+'\n\n';
+    });
+    return out;
+  }
+
+  function buildJSON(){
+    return JSON.stringify({
+      meta: meta,
+      identities: identities,
+      apis: apis,
+      cases: cases.map(function(c){
+        var st = getS(c.id);
+        return Object.assign({}, c, {result: st.result, actual: st.actual, duration: st.duration, evidence: st.evidence, note: st.note});
+      })
+    }, null, 2);
+  }
+
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function(res, rej){
+      try{
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy'); document.body.removeChild(ta);
+        ok ? res() : rej();
+      }catch(err){ rej(err); }
+    });
+  }
+  function download(text, name, type){
+    var blob = new Blob([text], {type:type});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = safeName(name);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  document.getElementById('copyFail').addEventListener('click', function(){
+    copyText(buildFailList()).then(function(){ toast('已复制失败清单'); }, function(){ toast('复制失败'); });
+  });
+  document.getElementById('download').addEventListener('click', function(){
+    download(buildMarkdown(), (meta.title||'接口测试')+'.md', 'text/markdown;charset=utf-8');
+    toast('已下载 .md');
+  });
+  document.getElementById('exportJson').addEventListener('click', function(){
+    download(buildJSON(), (meta.title||'接口测试')+'.json', 'application/json;charset=utf-8');
+    toast('已导出 JSON');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
