@@ -187,8 +187,9 @@
 {
   "meta": {
     "title": "订单接口测试",
-    "env": "test",
-    "baseUrl": "https://test-api.example.com",
+    "env": "local",
+    "baseUrl": "http://127.0.0.1:18080",
+    "startup": "mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=18080 · pid 45123 · 日志 /tmp/api-testing/xxx.log",
     "date": "2025-01-01",
     "executor": "",
     "note": "含测试环境凭证，勿提交到公开仓库"
@@ -314,6 +315,7 @@
   var m = [];
   if(meta.env) m.push('<span><b>环境</b> '+esc(meta.env)+'</span>');
   if(meta.baseUrl) m.push('<span><b>BaseURL</b> '+esc(meta.baseUrl)+'</span>');
+  if(meta.startup) m.push('<span><b>启动</b> '+esc(meta.startup)+'</span>');
   if(meta.date) m.push('<span><b>日期</b> '+esc(meta.date)+'</span>');
   if(meta.executor) m.push('<span><b>执行人</b> '+esc(meta.executor)+'</span>');
   m.push('<span><b>接口</b> '+apis.length+'</span>');
@@ -577,6 +579,7 @@
     var s = stats();
     var md = '# '+(meta.title||'接口测试')+' — 用例与报告\n\n';
     md += '- 环境：'+(meta.env||'')+' '+(meta.baseUrl||'')+'\n';
+    if(meta.startup) md += '- 启动：'+meta.startup+'\n';
     md += '- 日期：'+(meta.date||'')+'\n';
     md += '- 进度：已执行 '+s.done+'/'+s.total+'，通过 '+s.pass+'，失败 '+s.fail+'，阻塞 '+s.block+'，未执行 '+s.todo+'\n';
     if(s.durCount) md += '- 耗时：平均 '+s.durAvg+'ms，最慢 '+s.durMaxId+' '+Math.round(s.durMax)+'ms\n';

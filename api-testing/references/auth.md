@@ -5,6 +5,7 @@
 
 ```bash
 BASE=https://test-api.example.com   # 先定义，下面命令都用它
+# 默认本地启动时：BASE=http://127.0.0.1:$PORT（PORT 取自端口登记表，见 commands.md 第零节）
 ```
 
 ## 一、判定接口属于哪一端
