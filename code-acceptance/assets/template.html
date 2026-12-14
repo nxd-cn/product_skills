@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码验收报告</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#111827; --ink2:#414855; --muted:#8b93a1; --line:#e9ebef;
+    --accent:#4f46e5; --green:#0d9668; --amber:#c2740b; --red:#dc2626; --gray:#9aa3ae;
+    --purple:#7c3aed; --blue:#2563eb; --cyan:#0e8ea8;
+    --r:10px; --gap:10px; --pad:12px;
+    --cols:80px 44px minmax(0,1fr) 52px 190px;
+    --indent:92px; --toolbar-h:76px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  button{font:inherit;color:inherit}
+
+  /* ---------- 头部 ---------- */
+  .hero{background:#fff;border-bottom:1px solid var(--line)}
+  .hero-in{max-width:1280px;margin:0 auto;padding:13px 20px 12px}
+  .htop{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .hmeta{color:var(--muted);font-size:12px;display:flex;gap:4px 12px;flex-wrap:wrap}
+  .hmeta b{color:var(--ink2);font-weight:600}
+  .htop .grow{flex:1}
+  .hero-note{display:none;margin-top:8px;font-size:11.5px;color:var(--amber);background:#fffbeb;border:1px solid #fce7b2;border-radius:7px;padding:4px 9px}
+
+  /* 结论横幅：结论由问题级别自动推导 */
+  .verdict{display:flex;align-items:center;gap:12px;margin-top:11px;border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:#fbfcfd;flex-wrap:wrap}
+  .verdict .v{font-size:16px;font-weight:800;letter-spacing:.01em;white-space:nowrap}
+  .verdict .why{font-size:12px;color:var(--ink2);flex:1;min-width:220px}
+  .verdict .why b{font-variant-numeric:tabular-nums}
+  .verdict .fix{font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .verdict.vf{border-color:#f5d4d4;background:#fdf3f3} .verdict.vf .v{color:var(--red)}
+  .verdict.vc{border-color:#f4e2bf;background:#fffaf0} .verdict.vc .v{color:var(--amber)}
+  .verdict.vp{border-color:#bfe6d5;background:#f1faf6} .verdict.vp .v{color:var(--green)}
+  .verdict.vu{border-color:#ded7fd;background:#f7f4ff} .verdict.vu .v{color:var(--purple)}
+
+  /* KPI：点数字即筛选 */
+  .kpis{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  .kpi{display:flex;align-items:baseline;gap:6px;border:1px solid var(--line);background:#fbfcfd;border-radius:8px;padding:4px 10px;cursor:pointer;transition:.13s}
+  .kpi:hover{border-color:#d3d7de;background:#f7f9fb}
+  .kpi.on{border-color:var(--accent);background:#f5f4ff;box-shadow:0 0 0 2px rgba(79,70,229,.08)}
+  .kpi b{font-size:15px;font-variant-numeric:tabular-nums;font-weight:700}
+  .kpi span{font-size:11.5px;color:var(--muted)}
+  .kpi.on span{color:var(--ink2)}
+  .kpi.red b{color:var(--red)} .kpi.amber b{color:var(--amber)} .kpi.green b{color:var(--green)}
+
+  /* ---------- 布局 ---------- */
+  .shell{max-width:1280px;margin:0 auto;padding:0 20px 72px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+  main{min-width:0}
+  aside{padding-top:12px;position:sticky;top:12px;display:grid;gap:10px;max-height:calc(100vh - 24px);overflow:auto;scrollbar-width:thin}
+  body.focus .shell{grid-template-columns:minmax(0,1fr)}
+  body.focus aside{display:none}
+
+  /* ---------- 工具栏 ---------- */
+  .toolbar{position:sticky;top:0;z-index:30;background:var(--bg);padding:9px 0 7px;border-bottom:1px solid var(--line);margin-bottom:3px}
+  .tline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  select,input[type=text]{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 8px;font-size:12px;color:var(--ink2);outline:none}
+  select:focus,input[type=text]:focus{border-color:#c3c8d2}
+  #search{width:210px}
+  .switch{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink2);cursor:pointer;user-select:none;white-space:nowrap}
+  .switch input{margin:0;accent-color:var(--accent)}
+  .mini{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer;color:var(--ink2);white-space:nowrap}
+  .mini:hover{background:#f7f9fb;border-color:#d3d7de}
+  .mini.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .mini.sm{padding:1px 8px;font-size:11px;border-radius:6px}
+  .count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .grow{flex:1}
+
+  .menu{position:relative}
+  .menu>summary{list-style:none;cursor:pointer}
+  .menu>summary::-webkit-details-marker{display:none}
+  .menu[open]>summary{background:#f2f4f7}
+  .menu-body{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:9px;padding:5px;box-shadow:0 10px 26px rgba(16,24,40,.13);display:grid;gap:1px;min-width:170px;z-index:60}
+  .menu-body button{border:none;background:none;text-align:left;padding:6px 10px;border-radius:6px;font-size:12.5px;cursor:pointer;color:var(--ink2);white-space:nowrap}
+  .menu-body button:hover{background:#f2f4f7}
+  .menu-body.wide{min-width:230px;gap:6px;padding:9px}
+  .menu-body label{display:grid;gap:3px;font-size:11px;color:var(--muted);padding:0 1px}
+  .menu-body select{width:100%}
+
+  /* ---------- 分组表 ---------- */
+  .pin,.grp{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px}
+  .pin{border-color:#f3c7c7}
+  .pin-h,.grp-h{display:flex;align-items:center;gap:8px;width:100%;border:none;background:#fbfcfd;border-radius:var(--r) var(--r) 0 0;padding:8px var(--pad);font-size:12px;font-weight:700;color:var(--ink2);cursor:pointer;text-align:left}
+  .pin-h{background:#fdf5f5;color:#a32323}
+  .pin-h:hover{background:#fbecec}
+  .pin-h .pin-t{white-space:nowrap}
+  .pin-h .pin-t b{font-variant-numeric:tabular-nums}
+  .pin-h small,.grp-h small{font-weight:500;color:var(--muted);font-size:11.5px}
+  .grp-h{position:sticky;top:var(--toolbar-h);z-index:10;border-bottom:1px solid var(--line)}
+  .pin.closed .pin-b{display:none}
+  .pin.closed .pin-h .caret{transform:rotate(-90deg)}
+  .caret{width:12px;color:var(--muted);font-size:10px;transition:transform .15s;flex:0 0 auto}
+  .grp.closed .caret{transform:rotate(-90deg)}
+  .grp.closed .grp-b{display:none}
+  .gbar{flex:0 0 74px;margin-left:auto}
+  .bar{height:4px;background:#e9ebef;border-radius:999px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;border-radius:999px;background:var(--green);transition:width .2s}
+
+  .dimid{font:700 10.5px/1.6 ui-monospace,Menlo,monospace;color:var(--muted);background:#f2f4f7;border-radius:5px;padding:0 5px;flex:0 0 auto}
+  .grp-h .nm{font-weight:700;color:var(--ink);font-size:12.5px;white-space:nowrap}
+  .grp-h .sm{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;min-width:0}
+
+  /* 维度结论胶囊 */
+  .cp{font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap;flex:0 0 auto;background:#fff;color:var(--muted)}
+  .cp.pass{color:var(--green);border-color:#bfe6d5;background:#f1faf6}
+  .cp.fail{color:#fff;border-color:var(--red);background:var(--red)}
+  .cp.conditional{color:#fff;border-color:var(--amber);background:var(--amber)}
+  .cp.tool-missing{color:var(--purple);border-color:#ded7fd;background:#f7f4ff}
+  .cp.unverified{color:var(--purple);border-color:#ded7fd;background:#f7f4ff}
+  .cp.manual{color:var(--amber);border-color:#f4e2bf;background:#fffaf0}
+  .cp.na{color:var(--muted);background:#f7f8fa}
+
+  .item{border-bottom:1px solid #f3f5f7;border-left:3px solid transparent}
+  .item:last-child{border-bottom:none;border-radius:0 0 var(--r) var(--r)}
+  .item.lv0{border-left-color:#f0a7a7}
+  .item.lv1{border-left-color:#eed3a3}
+  .item.lv2{border-left-color:#c7d9fb}
+  .item.lv3{border-left-color:#e3e6ec}
+  .item:hover{background:#fafbfc}
+  .item.closed{background:#fcfdfc}
+  .item.closed .ttl .tx{color:var(--muted);text-decoration:line-through;text-decoration-color:#cfd8d3}
+  .item.open{background:#fff}
+
+  .r{display:grid;grid-template-columns:var(--cols);gap:var(--gap);align-items:center;padding:7px var(--pad);cursor:pointer}
+  body.dense .r{padding:4px var(--pad)}
+  .st{width:100%;border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11.5px;font-weight:600;padding:2px 0;cursor:pointer;color:var(--muted);text-align:center;transition:.12s}
+  .st:hover{filter:brightness(.97)}
+  .st.s-todo{color:var(--muted);border-color:var(--line);background:#fff}
+  .st.s-fixing{color:var(--accent);border-color:#cfcdfa;background:#f5f4ff}
+  .st.s-fixed{color:var(--green);border-color:#bfe6d5;background:#f1faf6}
+  .st.s-accepted{color:var(--amber);border-color:#f4e2bf;background:#fffaf0}
+  .st.s-false{color:var(--gray);border-color:var(--line);background:#f7f8fa}
+  .id{font:600 11px/1.4 ui-monospace,Menlo,monospace;color:var(--muted)}
+  .ttl{font-weight:550;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
+  .ttl .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item.lv0 .ttl .tx{font-weight:700}
+  .lv{font-size:10.5px;border-radius:5px;padding:1px 0;white-space:nowrap;text-align:center;border:1px solid var(--line);color:var(--muted);background:#fff}
+  .lv.lv0{color:#fff;border-color:var(--red);background:var(--red)}
+  .lv.lv1{color:#fff;border-color:var(--amber);background:var(--amber)}
+  .lv.lv2{color:var(--blue);border-color:#c7d9fb;background:#f2f7ff}
+  .lv.lv3{color:var(--muted)}
+  .where{font:11px/1.4 ui-monospace,Menlo,monospace;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+
+  .sub{padding:0 var(--pad) 7px var(--indent);font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.dense .sub{display:none}
+  .item.open .sub{display:none}
+
+  .more{display:none;background:#fbfcfd;border-top:1px solid #f3f5f7;padding:10px var(--pad) 11px var(--indent)}
+  .item.open .more{display:block}
+  .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 18px}
+  .f{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;font-size:12px;align-items:baseline}
+  .f .k{color:var(--muted);font-size:11px}
+  .f .v{color:var(--ink2);word-break:break-word}
+  .f .v code{background:#eef1f5;border-radius:4px;padding:1px 5px;font-size:11px;word-break:break-all}
+  .f.wide{grid-column:1/-1}
+  pre{margin:0;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:9px 11px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+  .ev{margin-bottom:9px}
+  .ev-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .ev-h .k{font-size:11px;color:var(--muted)}
+  .edit{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+  .edit .full{grid-column:1/-1}
+  .edit label{display:grid;gap:3px;font-size:11px;color:var(--muted)}
+  .edit textarea,.edit input,.edit select{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font:12px/1.5 inherit;background:#fff;outline:none}
+  .edit textarea{min-height:50px;resize:vertical}
+  .edit textarea:focus,.edit input:focus,.edit select:focus{border-color:#c3c8d2}
+  .prow{display:none;margin-top:8px;font-size:12px;color:var(--ink2);line-height:1.6}
+  .prow b{color:var(--muted);font-weight:600;margin-right:5px}
+
+  .empty{padding:26px 10px;text-align:center;color:var(--muted);font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
+  .hintline{padding:6px 2px 0;font-size:11.5px;color:var(--muted)}
+
+  /* ---------- 侧栏 ---------- */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .panel>summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:12px;font-weight:700;color:var(--ink2);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .panel>summary::-webkit-details-marker{display:none}
+  .panel>summary:hover{background:#fbfcfd}
+  .panel>summary .hint{font-weight:500;color:var(--muted);font-size:11px}
+  .panel>summary .cv{color:var(--muted);font-size:9px;transition:transform .15s}
+  .panel[open]>summary .cv{transform:rotate(-90deg)}
+  .pbody{padding:0 12px 12px}
+
+  .ring{display:flex;align-items:center;gap:11px}
+  .ring svg{flex:0 0 46px}
+  .ring .num{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .ring .txt{font-size:11.5px;color:var(--muted);margin-top:1px}
+  .stat2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:11px}
+  .stat2 div{font-size:11.5px;color:var(--muted)}
+  .stat2 div b{display:block;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+
+  .dimrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #f3f5f7;cursor:pointer;font-size:11.5px}
+  .dimrow:last-child{border-bottom:none}
+  .dimrow:hover .n{color:var(--accent)}
+  .dimrow .n{color:var(--ink2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dimrow .n .mid{color:var(--muted);font:600 10.5px ui-monospace,Menlo,monospace;margin-right:5px}
+  .dimrow .c{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  .issues{display:grid;gap:4px;font-size:12px}
+  .issue{display:grid;grid-template-columns:auto 1fr;gap:6px;padding:4px 7px;border-radius:6px;background:#fbfcfd;border:1px solid var(--line)}
+  .issue.block{background:#fdf3f3;border-color:#f5d4d4}
+  .issue.warn{background:#fffaf0;border-color:#f4e2bf}
+  .issue .lvt{font-size:9.5px;font-weight:700;border-radius:4px;padding:1px 4px;margin-top:2px;background:#fff}
+  .issue.block .lvt{color:var(--red)} .issue.warn .lvt{color:var(--amber)}
+  .ok{color:var(--green);font-size:12px}
+
+  ul.jump{margin:0;padding:0;list-style:none;display:grid;gap:5px}
+  ul.jump li{font-size:11.5px;display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:baseline;cursor:pointer;padding:3px 5px;border-radius:6px}
+  ul.jump li:hover{background:#f7f9fb}
+  ul.jump .bad{font:700 9.5px/1.6 ui-monospace,Menlo,monospace;border-radius:4px;padding:0 4px;color:#fff}
+  ul.jump .bad.lv0{background:var(--red)} ul.jump .bad.lv1{background:var(--amber)}
+  ul.jump .tx{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  ul.plain{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+  ul.plain li{font-size:11.5px;color:var(--ink2);display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:baseline}
+  ul.plain .k{font:700 10px/1.6 ui-monospace,Menlo,monospace;color:var(--muted);white-space:nowrap}
+  ul.plain .imp{color:var(--muted);font-size:11px;display:block;margin-top:1px}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:#111827;color:#fff;padding:8px 16px;border-radius:8px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:99}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:1000px){
+    .shell{grid-template-columns:1fr}
+    aside{position:static;max-height:none;overflow:visible;order:-1}
+  }
+  @media (max-width:700px){
+    .hero-in,.shell{padding-left:12px;padding-right:12px}
+    :root{--cols:74px 38px minmax(0,1fr) 46px;--indent:80px}
+    .where{display:none}
+    #search{width:130px}
+    .grp-h{position:static}
+    .edit{grid-template-columns:1fr}
+  }
+  @media print{
+    body{background:#fff}
+    .toolbar,.kpis,.hmeta,.hero-note,.toast,.menu,#focusBtn,.st,.edit,.mini{display:none!important}
+    .shell{display:block}
+    aside{margin-top:12px}
+    .item{break-inside:avoid}
+    .more{display:block!important}
+    .prow{display:block!important}
+    .pin.closed .pin-b,.grp.closed .grp-b{display:block!important}
+    .grp-h{position:static}
+    pre{background:#f5f6f8;color:#1f2328;border:1px solid #e9ebef}
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-in">
+    <div class="htop">
+      <h1 id="title">代码验收报告</h1>
+      <div class="hmeta" id="sub"></div>
+      <span class="grow"></span>
+      <button class="mini" id="focusBtn" title="只看清单，收起右侧栏">专注模式</button>
+    </div>
+    <div class="verdict" id="verdict">
+      <span class="v" id="verdictText">—</span>
+      <span class="why" id="verdictWhy"></span>
+      <span class="fix" id="verdictFix"></span>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="hero-note" id="hnote"></div>
+  </div>
+</header>
+
+<div class="shell" id="shell">
+  <main>
+    <div class="toolbar" id="toolbar">
+      <div class="tline">
+        <input id="search" type="text" placeholder="搜索问题 / 位置 / 证据 / 建议">
+        <label class="switch"><input type="checkbox" id="hideClosed">隐藏已闭环</label>
+        <label class="switch"><input type="checkbox" id="dense" checked>紧凑</label>
+        <span class="grow"></span>
+        <span class="count" id="count"></span>
+        <button class="mini" id="expandAll">展开全部</button>
+        <details class="menu" id="filterMenu">
+          <summary class="mini">筛选</summary>
+          <div class="menu-body wide">
+            <label>状态<select id="fStatus">
+              <option value="all">全部状态</option>
+              <option value="open">未闭环</option>
+              <option value="todo">待处理</option>
+              <option value="fixing">修复中</option>
+              <option value="fixed">已修</option>
+              <option value="accepted">接受风险</option>
+              <option value="false">误报</option>
+            </select></label>
+            <label>级别<select id="fLevel">
+              <option value="all">全部级别</option>
+              <option value="阻塞">阻塞</option>
+              <option value="严重">严重</option>
+              <option value="一般">一般</option>
+              <option value="建议">建议</option>
+            </select></label>
+            <label>维度<select id="fDim"><option value="all">全部维度</option></select></label>
+            <button id="clearFilter">清空筛选条件</button>
+          </div>
+        </details>
+        <details class="menu">
+          <summary class="mini">更多</summary>
+          <div class="menu-body">
+            <button id="exportJson">导出 JSON</button>
+            <button id="download">下载 Markdown</button>
+            <button id="copyTodo">复制待处理清单</button>
+            <button id="resetAll">重置状态</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div id="list"></div>
+    <div class="hintline">点状态格推进「待处理 → 修复中 → 已修」；「接受风险 / 误报」在展开行里选；点行展开证据与编辑；<b>/</b> 聚焦搜索。</div>
+  </main>
+
+  <aside>
+    <details class="panel" open>
+      <summary>闭环进度 <span class="hint" id="ringHint"></span><span class="cv">▾</span></summary>
+      <div class="pbody">
+        <div class="ring">
+          <svg viewBox="0 0 44 44" width="46" height="46">
+            <circle cx="22" cy="22" r="18" fill="none" stroke="#eceef2" stroke-width="5"></circle>
+            <circle id="ringFg" cx="22" cy="22" r="18" fill="none" stroke="#4f46e5" stroke-width="5"
+                    stroke-linecap="round" stroke-dasharray="113" stroke-dashoffset="113"
+                    transform="rotate(-90 22 22)"></circle>
+          </svg>
+          <div>
+            <div class="num" id="ringNum">0%</div>
+            <div class="txt" id="ringTxt">—</div>
+          </div>
+        </div>
+        <div class="stat2">
+          <div>未闭环<b id="statOpen">—</b></div>
+          <div>误报 / 接受风险<b id="statAccepted">—</b></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="panel" open>
+      <summary>六维结论 <span class="hint" id="dimHint">—</span><span class="cv">▾</span></summary>
+      <div class="pbody" id="dims"></div>
+    </details>
+
+    <details class="panel" id="blockWrap" open>
+      <summary>未闭环阻塞 <span class="hint" id="blockHint">0</span><span class="cv">▾</span></summary>
+      <div class="pbody"><ul class="jump" id="blocks"></ul></div>
+    </details>
+
+    <details class="panel">
+      <summary>自检 <span class="hint" id="qcHint">—</span><span class="cv">▾</span></summary>
+      <div class="pbody"><div id="qc"></div></div>
+    </details>
+
+    <details class="panel" id="unvWrap">
+      <summary>未验证 <span class="hint" id="unvHint">0</span><span class="cv">▾</span></summary>
+      <div class="pbody"><ul class="plain" id="unverified"></ul></div>
+    </details>
+
+    <details class="panel" id="manWrap">
+      <summary>人工确认 <span class="hint" id="manHint">0</span><span class="cv">▾</span></summary>
+      <div class="pbody"><ul class="plain" id="manual"></ul></div>
+    </details>
+
+    <details class="panel" id="outWrap">
+      <summary>范围外发现 <span class="hint" id="outHint">0</span><span class="cv">▾</span></summary>
+      <div class="pbody"><ul class="plain" id="outside"></ul></div>
+    </details>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 示例数据：使用时整体替换下面 <script id="data"> 内的 JSON（结构不要改） -->
+<script id="data" type="application/json">
+{
+  "meta": {
+    "title": "订单模块改动验收",
+    "source": "默认未提交",
+    "branch": "feature/order-size-check",
+    "commit": "a1b2c3d",
+    "files": 12,
+    "added": 340,
+    "removed": 88,
+    "date": "2025-03-14",
+    "author": "",
+    "intent": "补上订单列表 size 上限校验，修复跨租户读取问题",
+    "note": "默认只出报告，不改代码"
+  },
+  "dims": [
+    {"id": "D1", "name": "人眼审查", "conclusion": "fail", "summary": "事务内调用外部 HTTP；异常路径未释放连接"},
+    {"id": "D2", "name": "单元测试", "conclusion": "fail", "summary": "缺异常输入与并发用例，现有测试无法失败"},
+    {"id": "D3", "name": "静态扫描", "conclusion": "tool-missing", "summary": "项目无 checkstyle / sonar 配置，仅 grep 兜底"},
+    {"id": "D4", "name": "安全审查", "conclusion": "fail", "summary": "UserDao 存在 SQL 字符串拼接"},
+    {"id": "D5", "name": "可观测性", "conclusion": "fail", "summary": "创建订单无指标埋点，异常日志缺 traceId"},
+    {"id": "D6", "name": "历史数据", "conclusion": "manual", "summary": "t_order.status 新增枚举值，需 DBA 确认存量"}
+  ],
+  "issues": [
+    {
+      "id": "P1", "dim": "D1", "level": "阻塞", "title": "事务内调用外部 HTTP，回滚后外部已生效",
+      "where": "src/main/java/com/x/order/OrderService.java:88",
+      "evidence": "@Transactional\npublic Long create(OrderCreateDTO dto) {\n    Long id = orderMapper.insert(dto);\n    stockClient.deduct(dto.getSkuId(), dto.getNum()); // 外部调用在事务内\n    return id;\n}",
+      "impact": "外部扣库存成功但本地事务回滚，产生不一致且无补偿",
+      "advice": "外部调用移出事务，改为事务提交后异步投递 + 失败补偿表",
+      "status": "", "note": ""
+    },
+    {
+      "id": "P2", "dim": "D2", "level": "阻塞", "title": "无异常输入与并发用例，测试无法失败",
+      "where": "src/test/java/com/x/order/OrderServiceTest.java:1",
+      "evidence": "仅 2 个用例且都 mock 后断言 assertNotNull；去掉 size 校验测试仍全绿",
+      "impact": "本次改动的核心校验没有被测试保护，回归无感知",
+      "advice": "补 size=101 边界、skuId 缺失、并发重复提交三类用例，并做一次变异验证",
+      "status": "", "note": ""
+    },
+    {
+      "id": "P3", "dim": "D4", "level": "严重", "title": "SQL 字符串拼接，存在注入风险",
+      "where": "src/main/java/com/x/order/UserDao.java:42",
+      "evidence": "String sql = \"select * from t_user where name = '\" + name + \"'\";",
+      "impact": "name 由前端传入，可注入任意 SQL",
+      "advice": "改为参数化查询 #{} / PreparedStatement",
+      "status": "", "note": ""
+    },
+    {
+      "id": "P4", "dim": "D1", "level": "一般", "title": "catch 后返回 null，异常被吞",
+      "where": "src/main/java/com/x/order/OrderService.java:132",
+      "evidence": "catch (Exception e) { return null; }",
+      "impact": "调用方拿到 null 继续执行，错误被掩盖且无日志",
+      "advice": "至少 log.error 并抛业务异常",
+      "status": "", "note": ""
+    },
+    {
+      "id": "P5", "dim": "D5", "level": "一般", "title": "创建订单缺指标埋点",
+      "where": "src/main/java/com/x/order/OrderController.java:96",
+      "evidence": "方法内无 MeterRegistry / Timer 相关调用，全项目仅 login 有埋点",
+      "impact": "接口慢或错误率上升无法从监控发现",
+      "advice": "补 Timer + 计数 Counter，并配置错误率告警",
+      "status": "", "note": ""
+    },
+    {
+      "id": "P6", "dim": "D3", "level": "建议", "title": "魔法值：状态码 3 硬编码",
+      "where": "src/main/java/com/x/order/OrderService.java:205",
+      "evidence": "if (status == 3) { ... }",
+      "advice": "提为枚举或常量 OrderStatus.PAID",
+      "impact": "可读性差，后续改枚举易漏",
+      "status": "", "note": ""
+    }
+  ],
+  "unverified": [
+    {"item": "静态扫描", "reason": "项目无 checkstyle / sonar / pmd 配置，仅 grep 兜底"},
+    {"item": "单元测试（order-task 模块）", "reason": "依赖外部 MQ，本地无法启动，只跑了 order-service 模块"}
+  ],
+  "manual": [
+    {"dim": "D6", "item": "历史数据：t_order.status 新增 PAID_SPLIT 枚举值", "owner": "DBA + 交易 owner",
+     "confirm": "存量数据是否会读到该新值、线上是否已有旧版本实例", "impact": "旧实例反序列化新枚举会抛异常"},
+    {"dim": "D4", "item": "安全：/admin/order/list 的权限模型", "owner": "安全 + 订单 owner",
+     "confirm": "是否需要数据级（非仅功能级）权限校验", "impact": "判不了是否构成越权"}
+  ],
+  "outside": [
+    {"desc": "OrderMapper.xml 中还有一处未整改的 N+1 查询（不在本次改动范围）", "ref": "OrderMapper.xml:120"}
+  ]
+}
+</script>
+<script>
+(function(){
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function hash(s){ var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return (h>>>0).toString(36); }
+  function safeName(s){ return String(s||'').replace(/[\\/:*?"<>|]/g,'_').trim() || '代码验收报告'; }
+  function $(id){ return document.getElementById(id); }
+
+  var mem={};
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return mem[k]==null?null:mem[k]; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){ mem[k]=v; } }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){ delete mem[k]; } }
+
+  var data;
+  try{ data = JSON.parse($('data').textContent); }
+  catch(e){
+    $('list').innerHTML = '<p class="empty">数据解析失败：'+esc(e.message)+'。请检查内嵌 JSON 是否合法。</p>';
+    return;
+  }
+  data = data || {};
+  var meta = data.meta || {};
+  var dims = Array.isArray(data.dims) ? data.dims : [];
+  var issues = Array.isArray(data.issues) ? data.issues : [];
+  var unverified = Array.isArray(data.unverified) ? data.unverified : [];
+  var manual = Array.isArray(data.manual) ? data.manual : [];
+  var outside = Array.isArray(data.outside) ? data.outside : [];
+
+  var LEVELS = ['阻塞','严重','一般','建议'];
+  var LVCLS = {'阻塞':'lv0','严重':'lv1','一般':'lv2','建议':'lv3'};
+  var STATUS = {'':'待处理', todo:'待处理', fixing:'修复中', fixed:'已修', accepted:'接受风险', false:'误报'};
+  var STCLS = {'':'s-todo', todo:'s-todo', fixing:'s-fixing', fixed:'s-fixed', accepted:'s-accepted', false:'s-false'};
+  var CYCLE = {'': 'fixing', todo:'fixing', fixing:'fixed', fixed:'todo', accepted:'todo', 'false':'todo'};
+  var CPNAME = {pass:'通过', fail:'不通过', conditional:'有条件通过', 'tool-missing':'工具未执行', unverified:'未验证', na:'不适用', manual:'待人工确认'};
+
+  var dimById = {};
+  dims.forEach(function(d){ if(d && d.id!=null) dimById[d.id]=d; });
+  var issueById = {};
+  issues.forEach(function(i){ if(i && i.id!=null) issueById[i.id]=i; });
+
+  /* 保证六维都在：issues 里出现但 dims 没定义的维度也补出来 */
+  var DIMS = dims.slice();
+  issues.forEach(function(i){
+    if(i.dim && !dimById[i.dim]){
+      dimById[i.dim] = {id:i.dim, name:'未知维度 '+i.dim, conclusion:'', summary:'维度未在 dims 中定义'};
+      DIMS.push(dimById[i.dim]);
+    }
+  });
+
+  var KEY = 'ca:' + hash((meta.title||'')+'|'+(meta.branch||'')+'|'+(meta.commit||'')+'|'+issues.map(function(i){return i.id;}).join(','));
+  var UIKEY = KEY+':ui';
+
+  var state = {};
+  try{ state = JSON.parse(lsGet(KEY)) || {}; }catch(e){ state = {}; }
+  /* 标题=问题本身，标题改了旧状态作废 */
+  var tKey = KEY+':titles', titleHashes = {};
+  try{ titleHashes = JSON.parse(lsGet(tKey)) || {}; }catch(e){ titleHashes = {}; }
+  var changedTitle = false;
+  issues.forEach(function(i){
+    var th = hash(i.title||'');
+    if(titleHashes[i.id]!==undefined && titleHashes[i.id]!==th){ delete state[i.id]; changedTitle=true; }
+    titleHashes[i.id]=th;
+  });
+  lsSet(tKey, JSON.stringify(titleHashes));
+  if(changedTitle) lsSet(KEY, JSON.stringify(state));
+
+  function save(){ lsSet(KEY, JSON.stringify(state)); }
+
+  var F = { level:'all', status:'all', dim:'all', kw:'' };
+  var UI = { hideClosed:false, dense:true, focus:false };
+  try{ var u = JSON.parse(lsGet(UIKEY)); if(u){ UI.hideClosed=!!u.hideClosed; UI.dense=u.dense!==false; UI.focus=!!u.focus; } }catch(e){}
+  function saveUI(){ lsSet(UIKEY, JSON.stringify(UI)); }
+
+  var expanded = {}, collapsed = {};
+
+  function stOf(id){
+    var s = state[id] || {}, i = issueById[id] || {};
+    return {
+      status: s.status!==undefined ? s.status : (i.status||''),
+      note: s.note!==undefined ? s.note : (i.note||'')
+    };
+  }
+  function setSt(id, patch){
+    state[id] = Object.assign({}, state[id] || {}, patch);
+    save();
+  }
+  function isClosed(s){ return s==='fixed' || s==='false'; }
+  function isOpen(i){ return !isClosed(stOf(i.id).status); }
+
+  /* ---------- 结论推导（页面自动算，不靠人填） ---------- */
+  function derive(){
+    var openB = issues.filter(function(i){ return i.level==='阻塞' && isOpen(i); });
+    var openS = issues.filter(function(i){ return i.level==='严重' && isOpen(i); });
+    var unvDims = DIMS.filter(function(d){ return d.conclusion==='tool-missing' || d.conclusion==='unverified'; });
+    var openAll = issues.filter(isOpen);
+    var o = {openB:openB, openS:openS, unvDims:unvDims, openAll:openAll};
+    if(openB.length){ o.key='fail'; o.why='存在 '+openB.length+' 条未闭环阻塞项'; }
+    else if(openS.length){ o.key='conditional'; o.why='无阻塞项，但有 '+openS.length+' 条未闭环严重项（需明确接受风险才算通过）'; }
+    else if(unvDims.length){ o.key='unverified'; o.why='无未闭环阻塞/严重项，但 '+unvDims.map(function(d){return d.id;}).join('/')+' 未验证，不得给「通过」'; }
+    else { o.key='pass'; o.why='无未闭环阻塞与严重项'; }
+    if(meta.overall){
+      var manualKey = meta.overall;
+      if(manualKey!==o.key) o.conflict = 'meta.overall 手填为「'+(CPNAME[manualKey]||manualKey)+'」，自动推导为「'+CPNAME[o.key]+'」';
+    }
+    return o;
+  }
+  function verdictCls(k){ return {fail:'vf', conditional:'vc', pass:'vp', unverified:'vu'}[k] || ''; }
+
+  /* ---------- 头部 ---------- */
+  function renderHead(){
+    document.title = (meta.title||'代码验收报告');
+    $('title').textContent = meta.title || '代码验收报告';
+    var m = [];
+    if(meta.source) m.push('<span>范围来源 <b>'+esc(meta.source)+'</b></span>');
+    if(meta.branch) m.push('<span>基线 <b>'+esc(meta.branch)+' @ '+esc(meta.commit||'-')+'</b></span>');
+    if(meta.files!=null) m.push('<span>文件 <b>'+esc(meta.files)+'</b></span>');
+    if(meta.added!=null || meta.removed!=null) m.push('<span>改动 <b>+'+esc(meta.added||0)+' / -'+esc(meta.removed||0)+'</b></span>');
+    if(meta.date) m.push('<span>日期 <b>'+esc(meta.date)+'</b></span>');
+    if(meta.author) m.push('<span>验收人 <b>'+esc(meta.author)+'</b></span>');
+    m.push('<span>问题 <b>'+issues.length+'</b></span>');
+    $('sub').innerHTML = m.join('');
+    if(meta.intent || meta.note){
+      $('hnote').textContent = [meta.intent?'改动意图：'+meta.intent:'', meta.note||''].filter(Boolean).join(' · ');
+      $('hnote').style.display='block';
+    }
+
+    var d = derive();
+    var v = $('verdict');
+    v.className = 'verdict '+verdictCls(d.key);
+    $('verdictText').textContent = CPNAME[d.key] || d.key;
+    $('verdictWhy').innerHTML = esc(d.why) + (d.conflict?' · <span style="color:var(--red)">'+esc(d.conflict)+'</span>':'');
+
+    var c = counts();
+    $('verdictFix').textContent = '未闭环 '+d.openAll.length+' 条 · 已闭环 '+(issues.length-d.openAll.length)+' 条';
+
+    var kpis = [
+      {k:'all', n:issues.length, l:'全部问题', cls:''},
+      {k:'open', n:d.openAll.length, l:'未闭环', cls:d.openAll.length?'amber':'green'},
+      {k:'阻塞', n:c['阻塞'].total, l:'阻塞', cls:c['阻塞'].open?'red':'green'},
+      {k:'严重', n:c['严重'].total, l:'严重', cls:c['严重'].open?'amber':'green'},
+      {k:'一般', n:c['一般'].total, l:'一般', cls:''},
+      {k:'建议', n:c['建议'].total, l:'建议', cls:''}
+    ];
+    var active = F.kw ? '' : (F.status==='open' ? 'open' : F.level);
+    $('kpis').innerHTML = kpis.map(function(x){
+      var on = (x.k==='all') ? (active==='all' && F.status==='all') : (active===x.k);
+      return '<div class="kpi '+(x.cls||'')+(on?' on':'')+'" data-kpi="'+x.k+'" title="点击筛选">'
+        + '<b>'+x.n+'</b><span>'+x.l+'</span></div>';
+    }).join('');
+  }
+
+  function counts(){
+    var c = {};
+    LEVELS.forEach(function(l){ c[l] = {total:0, open:0}; });
+    issues.forEach(function(i){
+      var k = LVCLS[i.level] ? i.level : '一般';
+      c[k].total++;
+      if(isOpen(i)) c[k].open++;
+    });
+    return c;
+  }
+
+  /* ---------- 侧栏 ---------- */
+  function renderSide(){
+    var d = derive();
+    var total = issues.length, done = total - d.openAll.length;
+    var p = total ? Math.round(done/total*100) : 100;
+    $('ringFg').setAttribute('stroke-dashoffset', String(113 - 113*p/100));
+    $('ringFg').setAttribute('stroke', d.openB.length ? '#dc2626' : (d.openS.length ? '#c2740b' : '#0d9668'));
+    $('ringNum').textContent = p+'%';
+    $('ringTxt').textContent = '已闭环 '+done+'/'+total;
+    $('ringHint').textContent = total+' 条';
+    $('statOpen').textContent = d.openAll.length;
+    var acc = issues.filter(function(i){ var s=stOf(i.id).status; return s==='accepted'||s==='false'; }).length;
+    $('statAccepted').textContent = acc;
+
+    $('dimHint').textContent = DIMS.length ? (DIMS.length+' 维') : '无';
+    $('dims').innerHTML = DIMS.length ? DIMS.map(function(dm){
+      var list = issues.filter(function(i){ return i.dim===dm.id; });
+      var open = list.filter(isOpen).length;
+      var cp = dm.conclusion || '';
+      return '<div class="dimrow" data-dim="'+esc(dm.id)+'">'
+        + '<span class="n" title="'+esc(dm.name||'')+'"><span class="mid">'+esc(dm.id)+'</span>'+esc(dm.name||'')+'</span>'
+        + '<span class="cp '+esc(cp)+'">'+esc(CPNAME[cp]||'未填结论')+'</span>'
+        + '<span class="c" style="grid-column:1/-1;font-size:11px">'+list.length+' 条问题'+(open?' · 未闭环 '+open:'')+(dm.summary?' · '+esc(dm.summary):'')+'</span>'
+      + '</div>';
+    }).join('') : '<div style="color:var(--muted);font-size:11.5px">没有维度定义</div>';
+
+    var blocks = issues.filter(function(i){ return i.level==='阻塞' && isOpen(i); });
+    $('blockHint').textContent = blocks.length;
+    $('blockWrap').style.display = blocks.length ? 'block' : 'none';
+    $('blocks').innerHTML = blocks.map(function(i){
+      return '<li data-jump="'+esc(i.id)+'"><span class="bad lv0">✕</span>'
+        + '<span class="tx" title="'+esc(i.id+' '+i.title)+'">'+esc(i.id)+' '+esc(i.title||'')+'</span></li>';
+    }).join('');
+
+    var r = validate();
+    $('qcHint').textContent = r.errs.length ? (r.errs.length+' 阻塞') : (r.warns.length ? (r.warns.length+' 建议') : '通过');
+    $('qcHint').style.color = r.errs.length ? 'var(--red)' : (r.warns.length ? 'var(--amber)' : 'var(--green)');
+    if(!r.errs.length && !r.warns.length){
+      $('qc').innerHTML = '<div class="ok">✓ 六维结论齐全、问题有证据、结论与级别自洽</div>';
+    } else {
+      var h = '<div class="issues">';
+      r.errs.forEach(function(x){ h += '<div class="issue block"><span class="lvt">阻塞</span><span>'+esc(x)+'</span></div>'; });
+      r.warns.forEach(function(x){ h += '<div class="issue warn"><span class="lvt">建议</span><span>'+esc(x)+'</span></div>'; });
+      $('qc').innerHTML = h+'</div>';
+    }
+
+    $('unvHint').textContent = unverified.length;
+    $('unvWrap').style.display = unverified.length ? 'block' : 'none';
+    $('unverified').innerHTML = unverified.map(function(x){
+      return '<li><span class="k">未验证</span><span>'+esc(x.item||'')+'<span class="imp">原因：'+esc(x.reason||'未写原因')+'</span></span></li>';
+    }).join('');
+
+    $('manHint').textContent = manual.length;
+    $('manWrap').style.display = manual.length ? 'block' : 'none';
+    $('manual').innerHTML = manual.map(function(x){
+      return '<li><span class="k">确认</span><span>'+esc(x.item||'')
+        + '<span class="imp">找 '+(x.owner?esc(x.owner):'<span style="color:#b91c1c">未写确认人</span>')
+        + ' 确认：'+(x.confirm?esc(x.confirm):'<span style="color:#b91c1c">未写确认内容</span>')+'</span>'
+        + (x.impact?'<span class="imp">不确认的后果：'+esc(x.impact)+'</span>':'')+'</span></li>';
+    }).join('');
+
+    $('outHint').textContent = outside.length;
+    $('outWrap').style.display = outside.length ? 'block' : 'none';
+    $('outside').innerHTML = outside.map(function(o){
+      return '<li><span class="k">范围外</span><span>'+esc(o.desc||'')+(o.ref?' <code style="background:#eef1f5;border-radius:4px;padding:0 4px;font-size:10.5px">'+esc(o.ref)+'</code>':'')+'</span></li>';
+    }).join('');
+  }
+
+  function validate(){
+    var errs = [], warns = [], seen = {};
+    if(!issues.length) warns.push('没有任何问题条目：确认是否真的无问题，还是漏审');
+    if(DIMS.length < 6) errs.push('六维不全：只有 '+DIMS.length+' 维，必须六维都有结论');
+    DIMS.forEach(function(d){
+      if(!d.conclusion) errs.push(d.id+' 未填结论');
+      var hasIssue = issues.some(function(i){ return i.dim===d.id; });
+      var bad = ['fail','conditional'].indexOf(d.conclusion)>=0;
+      if(!hasIssue && bad) warns.push(d.id+' 结论为「'+(CPNAME[d.conclusion]||d.conclusion)+'」但没列任何问题');
+      if(d.conclusion==='manual'){
+        var own = manual.filter(function(m){ return m.dim===d.id; });
+        var loose = manual.filter(function(m){ return !m.dim; });
+        if(!manual.length) warns.push(d.id+' 结论为「待人工确认」但「人工确认」清单为空');
+        else if(!own.length && !loose.length && manual.some(function(m){ return !!m.dim; }))
+          warns.push(d.id+' 的「人工确认」项没归属到该维度（给 manual 项加 dim）');
+      }
+      if(hasIssue && (d.conclusion==='na' || d.conclusion==='pass') && issues.some(function(i){ return i.dim===d.id && isOpen(i); }))
+        warns.push(d.id+' 结论为「'+(CPNAME[d.conclusion]||d.conclusion)+'」但存在未闭环问题');
+    });
+    issues.forEach(function(i){
+      var id = i.id || '(无编号)';
+      if(seen[id]) errs.push(id+' 编号重复');
+      seen[id]=true;
+      if(!i.where) errs.push(id+' 缺位置（file:line）');
+      if(!i.evidence) errs.push(id+' 缺证据');
+      if(!LVCLS[i.level]) errs.push(id+' 级别非法：'+(i.level||'(空)'));
+      var s = stOf(id).status;
+      if(i.level==='阻塞' && s==='accepted') errs.push(id+' 是阻塞项却标了「接受风险」（阻塞项不允许接受风险）');
+      if(!i.advice) warns.push(id+' 缺建议');
+      if((i.level==='阻塞'||i.level==='严重') && !i.impact) warns.push(id+' 缺影响说明');
+      if(s==='accepted' && !stOf(id).note) warns.push(id+' 标了接受风险但没写理由');
+      if(s==='false' && !stOf(id).note) warns.push(id+' 标了误报但没写依据');
+    });
+    unverified.forEach(function(x,idx){ if(!x.reason) warns.push('未验证第 '+(idx+1)+' 项缺原因'); });
+    manual.forEach(function(x,idx){
+      if(!x.owner) warns.push('人工确认第 '+(idx+1)+' 项缺确认人');
+      if(!x.confirm) warns.push('人工确认第 '+(idx+1)+' 项缺确认内容');
+    });
+    var d = derive();
+    if(d.conflict) errs.push(d.conflict);
+    function uniq(a){ return a.filter(function(x,i){ return a.indexOf(x)===i; }); }
+    return {errs:uniq(errs), warns:uniq(warns)};
+  }
+
+  /* ---------- 列表 ---------- */
+  function passFilter(i, ignoreHide){
+    var s = stOf(i.id).status;
+    if(F.level!=='all' && i.level!==F.level) return false;
+    if(F.status==='open' && isClosed(s)) return false;
+    else if(F.status==='closed'){ if(!isClosed(s)) return false; }
+    else if(F.status!=='all' && F.status!=='open' && s!==F.status) return false;
+    if(F.dim!=='all' && i.dim!==F.dim) return false;
+    if(F.level==='all' && F.status==='all' && UI.hideClosed && !ignoreHide && isClosed(s)) return false;
+    if(F.kw){
+      var dm = dimById[i.dim] || {};
+      var hay = [i.id,i.title,i.level,i.where,i.evidence,i.impact,i.advice,dm.id,dm.name,stOf(i.id).note].join(' ').toLowerCase();
+      if(hay.indexOf(F.kw.toLowerCase())<0) return false;
+    }
+    return true;
+  }
+  function cmpId(a,b){ return String(a).localeCompare(String(b),'zh',{numeric:true}); }
+  function lvRank(l){ var n = LEVELS.indexOf(l); return n<0 ? 9 : n; }
+
+  function rowHtml(i){
+    var st = stOf(i.id), s = st.status, open = !!expanded[i.id];
+    var cls = ['item', LVCLS[i.level]||'lv3', isClosed(s)?'closed':'', open?'open':''].filter(Boolean).join(' ');
+    return '<div class="'+cls+'" data-id="'+esc(i.id)+'">'
+      + '<div class="r" data-act="expand">'
+        + '<button class="st '+(STCLS[s]||'s-todo')+'" data-act="cycle" title="点击推进：待处理 → 修复中 → 已修 → 待处理">'+(STATUS[s]||'待处理')+'</button>'
+        + '<span class="id">'+esc(i.id)+'</span>'
+        + '<span class="ttl"><span class="tx">'+esc(i.title||'(无标题)')+'</span></span>'
+        + '<span class="lv '+(LVCLS[i.level]||'lv3')+'">'+esc(i.level||'未分级')+'</span>'
+        + '<span class="where" title="'+esc(i.where||'')+'">'+esc(i.where||'—')+'</span>'
+      + '</div>'
+      + '<div class="sub">'+(i.impact?'影响 '+esc(i.impact):'<span style="color:#c3c8d2">（未填影响）</span>')+'</div>'
+      + '<div class="more">'
+        + '<div class="ev"><div class="ev-h"><span class="k">证据</span>'
+            + '<button class="mini sm" data-copy="'+esc(i.evidence||'')+'">复制证据</button></div>'
+          + '<pre>'+esc(i.evidence||'（未填证据）')+'</pre></div>'
+        + '<div class="mgrid">'
+          + '<div class="f"><span class="k">位置</span><span class="v"><code>'+esc(i.where||'—')+'</code></span></div>'
+          + '<div class="f"><span class="k">维度</span><span class="v">'+esc((dimById[i.dim]||{}).id||'')+' '+esc((dimById[i.dim]||{}).name||'')+'</span></div>'
+          + '<div class="f wide"><span class="k">影响</span><span class="v">'+esc(i.impact||'—')+'</span></div>'
+          + '<div class="f wide"><span class="k">建议</span><span class="v">'+esc(i.advice||'—')+'</span></div>'
+        + '</div>'
+        + '<div class="edit">'
+          + '<label>状态<select data-act="status">'
+            + ['','todo','fixing','fixed','accepted','false'].map(function(k){
+                return '<option value="'+k+'"'+(s===k?' selected':'')+'>'+(STATUS[k]||'待处理')+'</option>';
+              }).join('')
+          + '</select></label>'
+          + '<label>位置<input data-act="where" value="'+esc(i.where||'')+'" placeholder="file:line"></label>'
+          + '<label class="full">备注<input data-act="note" placeholder="接受风险 / 误报的依据，或修复说明" value="'+esc(st.note)+'"></label>'
+        + '</div>'
+        + '<div class="prow">'
+          + (s?'<div><b>状态</b>'+esc(STATUS[s]||s)+'</div>':'')
+          + (st.note?'<div><b>备注</b>'+esc(st.note)+'</div>':'')
+        + '</div>'
+      + '</div>'
+    + '</div>';
+  }
+
+  function grpHtml(dm, list, allPinned){
+    var cc = {total:list.length, open:list.filter(isOpen).length};
+    var closedPct = cc.total ? Math.round((cc.total-cc.open)/cc.total*100) : 100;
+    var cp = dm.conclusion || '';
+    return '<section class="grp'+(collapsed[dm.id]?' closed':'')+'" data-grp="'+esc(dm.id)+'">'
+      + '<button class="grp-h" data-act="collapse">'
+        + '<span class="caret">▾</span>'
+        + '<span class="dimid">'+esc(dm.id)+'</span>'
+        + '<span class="nm">'+esc(dm.name||'')+'</span>'
+        + '<span class="cp '+esc(cp)+'">'+esc(CPNAME[cp]||'未填结论')+'</span>'
+        + '<span class="sm">'+esc(dm.summary||'')+'</span>'
+        + '<small>'+cc.total+' 条 · 未闭环 '+(cc.open||0)+'</small>'
+        + '<span class="gbar bar"><i style="width:'+closedPct+'%;background:'+(cc.open?'var(--amber)':'var(--green)')+'"></i></span>'
+      + '</button>'
+      + '<div class="grp-b">'+(list.length?list.map(rowHtml).join('')
+          :'<div class="empty" style="border:none;border-radius:0;background:#fcfdfc">'
+            +(allPinned?'该维度的问题已全部在顶部置顶区':'该维度无问题条目')+'</div>')+'</div>'
+    + '</section>';
+  }
+
+  function renderList(){
+    var visible = issues.filter(function(i){ return passFilter(i); });
+    var wouldShow = (F.level==='all' && F.status==='all' && UI.hideClosed) ? issues.filter(function(i){ return passFilter(i, true); }).length : visible.length;
+
+    var html = '';
+    /* 有问题条目但被筛选掉 → 提示；完全没有问题条目时仍渲染六维，让结论可核 */
+    if(!visible.length && issues.length){
+      html = '<p class="empty">当前筛选条件下没有问题条目。</p>';
+    } else {
+      /* 未闭环阻塞置顶 */
+      var pinned = visible.filter(function(i){ return i.level==='阻塞' && isOpen(i); })
+                          .sort(function(a,b){ return cmpId(a.id,b.id); });
+      var pinIds = {}; pinned.forEach(function(i){ pinIds[i.id]=1; });
+      var rest = visible.filter(function(i){ return !pinIds[i.id]; });
+
+      if(pinned.length){
+        html += '<section class="pin'+(collapsed['__pin']?' closed':'')+'">'
+          + '<button class="pin-h" data-act="pin" title="点一下收起 / 展开">'
+            + '<span class="caret">▾</span>'
+            + '<span class="pin-t"><b>'+pinned.length+'</b> 条未闭环阻塞 · 先看这里</span>'
+            + '<small>已从下方维度提前，不重复计数</small>'
+          + '</button>'
+          + '<div class="pin-b">'+pinned.map(rowHtml).join('')+'</div></section>';
+      }
+
+      var order = DIMS.slice();
+      order.sort(function(a,b){ return cmpId(a.id,b.id); });
+      order.forEach(function(dm){
+        if(F.dim!=='all' && F.dim!==dm.id) return;   /* 按维度筛选时只渲染该维度 */
+        var list = rest.filter(function(i){ return i.dim===dm.id; })
+                       .sort(function(a,b){
+                          var oa = isOpen(a)?0:1, ob = isOpen(b)?0:1;
+                          if(oa!==ob) return oa-ob;
+                          return lvRank(a.level)-lvRank(b.level) || cmpId(a.id,b.id);
+                       });
+        /* 六维始终都要出现：空维度也渲染，空白原因分开写 */
+        html += grpHtml(dm, list, issues.some(function(i){ return i.dim===dm.id && pinIds[i.id]; }));
+      });
+    }
+    $('list').innerHTML = html;
+
+    var hidden = Math.max(0, wouldShow - visible.length);
+    $('count').textContent = visible.length+' / '+issues.length+' 条'+(hidden>0?'（隐藏了 '+hidden+' 条已闭环）':'');
+  }
+
+  function markFilterBtn(){
+    var n = (F.level!=='all') + ((F.status!=='all')?1:0) + (F.dim!=='all') + (F.kw?1:0);
+    var btn = $('filterMenu').querySelector('summary');
+    btn.classList.toggle('on', n>0);
+    btn.textContent = n>0 ? ('筛选 '+n) : '筛选';
+  }
+  function applyUI(){
+    document.body.classList.toggle('dense', UI.dense);
+    document.body.classList.toggle('focus', UI.focus);
+    $('hideClosed').checked = UI.hideClosed;
+    $('dense').checked = UI.dense;
+    $('focusBtn').classList.toggle('on', UI.focus);
+    $('focusBtn').textContent = UI.focus ? '退出专注' : '专注模式';
+  }
+  function measureToolbar(){
+    document.documentElement.style.setProperty('--toolbar-h', $('toolbar').offsetHeight+'px');
+  }
+
+  /* 只刷新指示器，不重排列表：改状态时行留在原地 */
+  function refreshGroupBars(){
+    Array.prototype.forEach.call(document.querySelectorAll('.grp'), function(g){
+      var id = g.getAttribute('data-grp');
+      var list = issues.filter(function(i){ return i.dim===id; });
+      if(!list.length) return;
+      var open = list.filter(isOpen).length;
+      var small = g.querySelector('.grp-h small');
+      if(small) small.textContent = list.length+' 条 · 未闭环 '+open;
+      var bar = g.querySelector('.gbar > i');
+      if(bar){ bar.style.width = Math.round((list.length-open)/list.length*100)+'%'; bar.style.background = open?'var(--amber)':'var(--green)'; }
+    });
+    var pin = document.querySelector('.pin');
+    if(pin){
+      var nm = pin.querySelector('.pin-t b');
+      if(nm) nm.textContent = issues.filter(function(i){ return i.level==='阻塞' && isOpen(i); }).length;
+    }
+  }
+  function updateCount(){
+    var inDom = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#list .item'), function(el){ inDom[el.getAttribute('data-id')]=1; });
+    var shown = Object.keys(inDom).length;
+    var hidden = issues.filter(function(i){ return isClosed(stOf(i.id).status) && !inDom[i.id] && passFilter(i, true); }).length;
+    $('count').textContent = shown+' / '+issues.length+' 条'+(hidden>0?'（隐藏了 '+hidden+' 条已闭环）':'');
+  }
+  function refreshIndicators(){ renderHead(); renderSide(); markFilterBtn(); refreshGroupBars(); updateCount(); }
+
+  function initSelects(){
+    $('fDim').innerHTML = '<option value="all">全部维度</option>' + DIMS.map(function(d){
+      return '<option value="'+esc(d.id)+'">'+esc(d.id)+' '+esc(d.name||'')+'</option>';
+    }).join('');
+  }
+  function renderAll(){
+    renderHead(); renderList(); renderSide(); applyUI(); markFilterBtn(); measureToolbar();
+  }
+
+  /* ---------- 交互 ---------- */
+  $('list').addEventListener('click', function(e){
+    var el = e.target.closest('[data-act]');
+    if(!el) return;
+    var act = el.getAttribute('data-act');
+    if(act==='collapse'){
+      var grp = el.closest('.grp'), k = grp.getAttribute('data-grp');
+      collapsed[k] = !collapsed[k];
+      grp.classList.toggle('closed', !!collapsed[k]);
+      return;
+    }
+    if(act==='pin'){
+      var pin = el.closest('.pin');
+      collapsed['__pin'] = !collapsed['__pin'];
+      pin.classList.toggle('closed', !!collapsed['__pin']);
+      return;
+    }
+    var item = el.closest('.item'); if(!item) return;
+    var id = item.getAttribute('data-id');
+    if(act==='expand'){ expanded[id] = !expanded[id]; item.classList.toggle('open', !!expanded[id]); return; }
+    if(act==='cycle'){
+      var cur = stOf(id).status;
+      applyStatusChange(id, CYCLE[cur] || 'fixing');
+      return;
+    }
+  });
+  $('list').addEventListener('change', function(e){
+    var el = e.target, act = el.getAttribute('data-act');
+    if(act!=='status') return;
+    var item = el.closest('.item'); if(!item) return;
+    applyStatusChange(item.getAttribute('data-id'), el.value);
+  });
+  $('list').addEventListener('input', function(e){
+    var el = e.target, act = el.getAttribute('data-act');
+    if(act!=='note' && act!=='where') return;
+    var item = el.closest('.item'); if(!item) return;
+    var id = item.getAttribute('data-id');
+    var patch = {}; patch[act] = el.value;
+    setSt(id, patch);
+    if(act==='where'){
+      var w = item.querySelector('.where'); if(w) w.textContent = el.value || '—';
+    }
+    var pr = item.querySelector('.prow'); if(pr) pr.innerHTML = printSummary(id);
+    renderSide();
+  });
+  function redrawRow(item, id){    var i = issueById[id] || {}, s = stOf(id).status;
+    item.className = ['item', LVCLS[i.level]||'lv3', isClosed(s)?'closed':'', expanded[id]?'open':''].filter(Boolean).join(' ');
+    var btn = item.querySelector('.st');
+    btn.textContent = STATUS[s] || '待处理';
+    btn.className = 'st '+(STCLS[s]||'s-todo');
+    var sel = item.querySelector('[data-act=status]');
+    if(sel) sel.value = s;
+    var pr = item.querySelector('.prow'); if(pr) pr.innerHTML = printSummary(id);
+  }
+  /* 改状态：置顶归属（未闭环阻塞）变了才重排列表，否则行留在原地 */
+  function applyStatusChange(id, next){
+    var i = issueById[id] || {};
+    var wasPinned = i.level==='阻塞' && isOpen(i);
+    setSt(id, {status:next});
+    var nowPinned = i.level==='阻塞' && isOpen(i);
+    if(wasPinned===nowPinned){
+      var item = document.querySelector('.item[data-id="'+CSS.escape(id)+'"]');
+      if(item){ redrawRow(item, id); refreshIndicators(); return; }
+    }
+    renderList(); refreshIndicators();
+    var el = document.querySelector('.item[data-id="'+CSS.escape(id)+'"]');
+    if(el){
+      if(expanded[id]) el.classList.add('open');
+      el.scrollIntoView({block:'nearest'});
+    }
+  }
+
+  function printSummary(id){
+    var s = stOf(id).status, n = stOf(id).note;
+    return (s?'<div><b>状态</b>'+esc(STATUS[s]||s)+'</div>':'') + (n?'<div><b>备注</b>'+esc(n)+'</div>':'');
+  }
+
+  $('kpis').addEventListener('click', function(e){
+    var b = e.target.closest('[data-kpi]'); if(!b) return;
+    var k = b.getAttribute('data-kpi');
+    if(k==='all'){ F.level='all'; F.status='all'; }
+    else if(k==='open'){ F.level='all'; F.status='open'; }
+    else { F.level=k; F.status='all'; }
+    $('fLevel').value = F.level; $('fStatus').value = F.status;
+    renderAll();
+  });
+  $('fLevel').addEventListener('change', function(){ F.level=this.value; renderAll(); });
+  $('fStatus').addEventListener('change', function(){ F.status=this.value; renderAll(); });
+  $('fDim').addEventListener('change', function(){ F.dim=this.value; renderAll(); });
+  $('clearFilter').addEventListener('click', function(){
+    F = { level:'all', status:'all', dim:'all', kw:'' };
+    $('fLevel').value='all'; $('fStatus').value='all'; $('fDim').value='all'; $('search').value='';
+    renderAll(); document.querySelector('#filterMenu').open = false;
+  });
+  $('search').addEventListener('input', function(){ F.kw=this.value.trim(); renderList(); markFilterBtn(); });
+  $('hideClosed').addEventListener('change', function(){ UI.hideClosed=this.checked; saveUI(); renderAll(); });
+  $('dense').addEventListener('change', function(){ UI.dense=this.checked; saveUI(); renderAll(); });
+  $('focusBtn').addEventListener('click', function(){ UI.focus=!UI.focus; saveUI(); applyUI(); measureToolbar(); });
+  $('expandAll').addEventListener('click', function(){
+    var anyClosed = issues.some(function(i){ return !expanded[i.id]; });
+    expanded = {};
+    if(anyClosed) issues.forEach(function(i){ expanded[i.id]=true; });
+    this.textContent = anyClosed ? '收起全部' : '展开全部';
+    renderList();
+  });
+
+  $('dims').addEventListener('click', function(e){
+    var row = e.target.closest('[data-dim]'); if(!row) return;
+    var id = row.getAttribute('data-dim');
+    F.dim = (F.dim===id) ? 'all' : id;
+    F.level='all'; F.status='all';
+    $('fDim').value = F.dim; $('fLevel').value='all'; $('fStatus').value='all';
+    renderAll();
+    var g = document.querySelector('.grp[data-grp="'+CSS.escape(id)+'"]');
+    if(g){ collapsed[id]=false; g.classList.remove('closed'); g.scrollIntoView({behavior:'smooth', block:'start'}); }
+  });
+  $('blocks').addEventListener('click', function(e){
+    var li = e.target.closest('[data-jump]'); if(!li) return;
+    var id = li.getAttribute('data-jump');
+    expanded[id] = true;
+    F = { level:'all', status:'all', dim:'all', kw:'' };
+    $('search').value=''; $('fLevel').value='all'; $('fStatus').value='all'; $('fDim').value='all';
+    renderAll();
+    var el = document.querySelector('.item[data-id="'+CSS.escape(id)+'"]');
+    if(el){
+      el.classList.add('open');
+      el.scrollIntoView({behavior:'smooth', block:'center'});
+      el.style.transition='background .4s'; el.style.background='#fffbea';
+      setTimeout(function(){ el.style.background=''; }, 1200);
+    }
+  });
+
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('[data-copy]');
+    if(b){
+      e.preventDefault();
+      copyText(b.getAttribute('data-copy')).then(function(){ toast('已复制'); }, function(){ toast('复制失败'); });
+      return;
+    }
+    if(!e.target.closest('.menu')) closeMenu();
+  });
+  function closeMenu(){ Array.prototype.forEach.call(document.querySelectorAll('.menu[open]'), function(m){ m.open=false; }); }
+
+  document.addEventListener('keydown', function(e){
+    if(e.key==='/' && document.activeElement!==$('search')){ e.preventDefault(); $('search').focus(); }
+    if(e.key==='Escape' && document.activeElement===$('search')){ $('search').value=''; F.kw=''; $('search').blur(); renderList(); markFilterBtn(); }
+  });
+  window.addEventListener('resize', measureToolbar);
+
+  /* ---------- 导出 ---------- */
+  function snapshot(){
+    return issues.map(function(i){
+      var s = stOf(i.id);
+      return Object.assign({}, i, {status:s.status, note:s.note, closed:isClosed(s.status)});
+    });
+  }
+  function buildJSON(){
+    var d = derive();
+    return JSON.stringify({
+      meta: Object.assign({}, meta, {exportedAt:new Date().toISOString()}),
+      verdict: {key:d.key, text:CPNAME[d.key], why:d.why, openBlocking:d.openB.length, openSevere:d.openS.length, unverifiedDims:d.unvDims.map(function(x){return x.id;})},
+      dims: dims,
+      issues: snapshot(),
+      unverified: unverified,
+      manual: manual,
+      outside: outside
+    }, null, 2);
+  }
+  function buildMarkdown(){
+    var d = derive(), c = counts();
+    var md = '# '+(meta.title||'代码验收报告')+'\n\n';
+    if(meta.source) md += '- 范围来源：'+meta.source+'\n';
+    if(meta.branch) md += '- 基线：'+meta.branch+' @ '+(meta.commit||'')+'\n';
+    if(meta.files!=null) md += '- 文件：'+meta.files+' 个，+'+((meta.added)||0)+' / -'+((meta.removed)||0)+'\n';
+    md += '- 日期：'+(meta.date||new Date().toISOString().slice(0,10))+'\n';
+    if(meta.intent) md += '- 改动意图：'+meta.intent+'\n';
+    md += '\n## 总体结论：'+CPNAME[d.key]+'\n\n';
+    md += '推导依据：'+d.why+'\n';
+    if(d.conflict) md += '\n> ⚠ '+d.conflict+'\n';
+    md += '\n## 维度总览\n\n| 维度 | 结论 | 问题 | 未闭环 | 要点 |\n|---|---|---|---|---|\n';
+    DIMS.forEach(function(dm){
+      var list = issues.filter(function(i){ return i.dim===dm.id; });
+      md += '| '+dm.id+' '+dm.name+' | '+(CPNAME[dm.conclusion]||'未填')+' | '+list.length+' | '+list.filter(isOpen).length+' | '+(dm.summary||'')+' |\n';
+    });
+    md += '\n## 问题明细\n\n| id | 维度 | 级别 | 位置 | 问题 | 状态 |\n|---|---|---|---|---|---|\n';
+    issues.forEach(function(i){
+      md += '| '+i.id+' | '+i.dim+' | '+i.level+' | '+i.where+' | '+(i.title||'')+' | '+(STATUS[stOf(i.id).status]||'待处理')+' |\n';
+    });
+    md += '\n### 明细\n\n';
+    issues.forEach(function(i){
+      var s = stOf(i.id).status;
+      md += '#### '+i.id+' ['+i.level+'] '+(i.title||'')+'\n\n';
+      md += '- 维度：'+i.dim+' '+((dimById[i.dim]||{}).name||'')+'\n';
+      md += '- 位置：'+i.where+'\n';
+      md += '- 状态：'+(STATUS[s]||'待处理')+'\n';
+      md += '- 证据：\n```\n'+(i.evidence||'')+'\n```\n';
+      if(i.impact) md += '- 影响：'+i.impact+'\n';
+      if(i.advice) md += '- 建议：'+i.advice+'\n';
+      var n = stOf(i.id).note;
+      if(n) md += '- 备注：'+n+'\n';
+      md += '\n';
+    });
+    if(unverified.length){
+      md += '## 未验证\n\n';
+      unverified.forEach(function(x){ md += '- '+x.item+'：'+(x.reason||'未写原因')+'\n'; });
+      md += '\n';
+    }
+    if(manual.length){
+      md += '## 需人工确认\n\n';
+      manual.forEach(function(x){
+        md += '- '+x.item+'\n  - 确认人：'+(x.owner||'未写')+'\n  - 确认什么：'+(x.confirm||'未写')+'\n';
+        if(x.impact) md += '  - 不确认的后果：'+x.impact+'\n';
+      });
+      md += '\n';
+    }
+    if(outside.length){
+      md += '## 范围外发现\n\n';
+      outside.forEach(function(o){ md += '- '+o.desc+(o.ref?'（'+o.ref+'）':'')+'\n'; });
+      md += '\n';
+    }
+    md += '---\n\n结论口径：通过 = 无未闭环阻塞/严重；有条件通过 = 有严重项已明确接受风险；不通过 = 存在未闭环阻塞。\n';
+    return md;
+  }
+  function buildTodoList(){
+    var open = issues.filter(isOpen);
+    if(!open.length) return '（无未闭环问题）';
+    var out = '未闭环问题清单（'+open.length+' 条）\n\n';
+    LEVELS.forEach(function(l){
+      var list = open.filter(function(i){ return i.level===l; });
+      if(!list.length) return;
+      out += '【'+l+'】'+list.length+' 条\n';
+      list.forEach(function(i){
+        out += '['+i.id+'] '+i.title+'\n';
+        out += '  位置：'+i.where+'\n';
+        out += '  证据：'+String(i.evidence||'').replace(/\s*\n\s*/g,' ⏎ ').slice(0,200)+'\n';
+        if(i.impact) out += '  影响：'+i.impact+'\n';
+        if(i.advice) out += '  建议：'+i.advice+'\n';
+        out += '  状态：'+(STATUS[stOf(i.id).status]||'待处理')+'\n\n';
+      });
+    });
+    return out;
+  }
+
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function(res, rej){
+      try{
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy'); document.body.removeChild(ta);
+        ok ? res() : rej();
+      }catch(err){ rej(err); }
+    });
+  }
+  function download(text, name, type){
+    var blob = new Blob([text], {type:type});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = safeName(name);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  $('copyTodo').addEventListener('click', function(){
+    copyText(buildTodoList()).then(function(){ toast('已复制未闭环清单'); }, function(){ toast('复制失败'); });
+  });
+  $('download').addEventListener('click', function(){
+    download(buildMarkdown(), (meta.title||'代码验收报告')+'.md', 'text/markdown;charset=utf-8');
+    toast('已下载 .md');
+  });
+  $('exportJson').addEventListener('click', function(){
+    download(buildJSON(), (meta.title||'代码验收报告')+'.json', 'application/json;charset=utf-8');
+    toast('已导出 JSON');
+  });
+  $('resetAll').addEventListener('click', function(){
+    if(!confirm('确定清空所有状态与备注？')) return;
+    state = {}; lsDel(KEY); lsDel(UIKEY);
+    expanded = {}; collapsed = {};
+    F = { level:'all', status:'all', dim:'all', kw:'' };
+    $('search').value=''; $('fLevel').value='all'; $('fStatus').value='all'; $('fDim').value='all';
+    renderAll(); toast('已重置');
+  });
+
+  initSelects();
+  renderAll();
+})();
+</script>
+</body>
+</html>
