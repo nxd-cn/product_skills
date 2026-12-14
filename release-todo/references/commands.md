@@ -260,3 +260,25 @@ grep -rn "mallcoo.tsp.app.id" --include=*.properties . | grep -v target
 # 菜单节点是否确实已写入
 grep -n "XxxList" path/to/SysMenu/MallMenu.xml
 ```
+
+## 生成后打开页面
+
+```bash
+# 1. 主仓库根目录生成清单
+OUT="上线待办-$(git rev-parse --abbrev-ref HEAD | tr '/' '-')-$(date +%Y%m%d).html"
+
+# 2. 用模板 + 内嵌 JSON 落盘（模板 assets/template.html 只替换 <script id="data"> 内的 JSON）
+#    写完必须校验 JSON 能解析
+node -e "const fs=require('fs');const s=fs.readFileSync('$OUT','utf8');const m=s.match(/<script id=\"data\" type=\"application\/json\">([\s\S]*?)<\/script>/);JSON.parse(m[1]);console.log('JSON ok')"
+
+# 3. 自动在浏览器打开（macOS / Linux / Windows Git Bash 各一条）
+open "$OUT" 2>/dev/null || xdg-open "$OUT" 2>/dev/null || start "" "$OUT" 2>/dev/null || true
+
+# 4. 拿到绝对路径，便于会话里回给用户
+echo "file://$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
+```
+
+规则：
+- 打开失败（无图形界面 / 容器内）不报错、不阻塞，改成把 `file://` 绝对路径贴给用户。
+- 不要用 `screencapture` / 截图工具替代打开；用户要的是能直接点的活页面。
+- 每次重新生成都重新打开一次（文件名同一天会覆盖，浏览器请刷新而非新开标签）。

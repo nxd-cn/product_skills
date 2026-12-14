@@ -33,10 +33,35 @@
 
 ## 维护
 
-- 新增技能：建目录 → 写 `SKILL.md` frontmatter → 补 `references/` 与 `assets/` → 同步到 `~/.pi/agent/skills/`。
+- 新增技能：建目录 → 写 `SKILL.md` frontmatter → 补 `references/` 与 `assets/` → 跑 `./sync.sh`。
+- 同步到各 agent：改完源目录直接跑 `./sync.sh`（全部）或 `./sync.sh release-todo`（单个），脚本会 rsync 并逐目标 `diff -rq` 校验。
+
+```bash
+./sync.sh                                 # 全部技能 → 全部目标
+./sync.sh release-todo                    # 只同步一个技能
+./sync.sh release-todo api-testing        # 多个技能
+./sync.sh release-todo --to ~/.claude/skills   # 只同步到指定目录（可重复）
+```
+
+同步目标（目录不存在会跳过）：
+
+| 目标 | 用途 |
+|---|---|
+| `~/.pi/agent/skills` | pi / 本 harness |
+| `~/.claude/skills` | Claude Code |
+| `~/.codex/skills` | Codex CLI |
+| `~/.cursor/skills` | Cursor |
+| `~/.config/opencode/skills` | opencode |
+| `~/.joycode/skills` | JoyCode |
+| `~/.joyit/skills` | JoyIt |
+
+（`~/.grok/bundled/skills`、`~/.joyclaw/apps/*/skills` 是宿主自带的，`~/项目/skills` 是项目级技能，都不在同步范围内。）
+
 - 改模板后必做：JSON 可解析、内联脚本语法通过、用桩 DOM 跑一遍渲染与导出（含空数据与异常数据）。
 - 版本号在 frontmatter `metadata.version`；有破坏性结构调整时递增。
 
 ## 本次变更记录
 
 - `release-todo` 1.0：四类必答（站点 / 索引 / TSP / 菜单权限）+ 可选其他依赖；每条含回滚、环境状态、执行对象、依赖阻塞；页面带质检、按对象汇总、JSON 可回导；checklist 由 122 行压缩至 83 行。
+- `release-todo` 1.1：页面重做——双栏（清单 + 粘性侧栏）、顶部 KPI 点数字即筛选、每条一行概览点开看详情、环境进度环与图例、阻塞自动推导；生成后在浏览器**自动打开**（无 GUI 时给 `file://` 路径）；新增 `sync.sh` 统一同步到 7 个 agent。
+- `release-todo` 1.2：解决「条目一多读不下去」——清单从卡片流改成**分组表**（组头粘性 + 一行 32px + 列对齐），未完成 P0 自动置顶成红色区块，默认隐藏已完成 + 紧凑密度，级别用行左侧色条表达而不是彩色徽标，工具栏压到 2 行（状态/owner/环境收进「筛选」），右侧栏面板可折叠 + 专注模式，刚标记完成的行留在原地不闪走。
